@@ -7,6 +7,7 @@ Unified business operating system with a FastAPI backend, responsive web fronten
 This repository includes `render.yaml`. In Render, choose **New + → Blueprint** (or create a Web Service from this repository) and review the configuration before deploying.
 
 - Runtime: Python
+- Link: https://nexora-os-qqx5.onrender.com
 - Build: `pip install -r backend/requirements.txt`
 - Start: `uvicorn main:app --app-dir backend --host 0.0.0.0 --port $PORT`
 - Health check: `/api/health`
