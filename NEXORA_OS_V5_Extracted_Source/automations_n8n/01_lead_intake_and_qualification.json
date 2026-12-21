@@ -1,0 +1,124 @@
+{
+  "name": "Pravya_01_Lead_Intake_and_Qualification",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Webhook Lead Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "path": "pravya-lead-intake",
+        "httpMethod": "POST"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Normalize & Score Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        450,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const msg = ($json.message || '').toLowerCase();\nlet score = 40;\nif (/urgent|price|fees|appointment|book|today/.test(msg)) score += 40;\nconst tier = score >= 75 ? 'HOT' : score >= 55 ? 'WARM' : 'COLD';\nreturn [{ json: { ...$json, score, tier, received_at: new Date().toISOString() } }];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        700,
+        220
+      ],
+      "parameters": {
+        "operation": "append",
+        "sheetName": "Leads"
+      }
+    },
+    {
+      "id": "4",
+      "name": "If HOT Lead",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        700,
+        380
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.tier}}",
+              "value2": "HOT"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5",
+      "name": "Notify Owner (Internal)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        960,
+        380
+      ],
+      "parameters": {
+        "subject": "HOT Lead Alert: {{$json.name}}",
+        "text": "Contact: {{$json.contact}} | Source: {{$json.source}} | Message: {{$json.message}}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Lead Intake": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Score Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Score Lead": {
+      "main": [
+        [
+          {
+            "node": "Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If HOT Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If HOT Lead": {
+      "main": [
+        [
+          {
+            "node": "Notify Owner (Internal)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

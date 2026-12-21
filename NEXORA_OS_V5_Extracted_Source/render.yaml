@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: nexora-os
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn main:app --app-dir backend --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PRAVYA_JWT_SECRET
+        generateValue: true
+      - key: PRAVYA_CORS_ORIGINS
+        value: "*"

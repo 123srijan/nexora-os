@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#7c5cff" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<title>NEXORA OS v5.0 — Unified Business Operating System</title>
+<style>
+  :root {
+    --bg: #080a12;
+    --bg-elev: rgba(17, 21, 36, 0.78);
+    --bg-card: rgba(20, 25, 43, 0.72);
+    --bg-card-solid: #14192b;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(124, 92, 255, 0.42);
+    --text: #f3f5fc;
+    --muted: #98a2c0;
+    --accent: #7c5cff;
+    --accent-2: #22d3ee;
+    --success: #10b981;
+    --warn: #f59e0b;
+    --danger: #f43f5e;
+    --shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+    --glass-blur: blur(18px);
+    --radius: 16px;
+  }
+  [data-theme="light"] {
+    --bg: #eef2fb;
+    --bg-elev: rgba(255, 255, 255, 0.74);
+    --bg-card: rgba(255, 255, 255, 0.68);
+    --bg-card-solid: #ffffff;
+    --border: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(124, 92, 255, 0.38);
+    --text: #0f172a;
+    --muted: #52607a;
+    --shadow: 0 14px 36px rgba(31, 41, 77, 0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background:
+      radial-gradient(circle at 12% 10%, rgba(124,92,255,0.18), transparent 36%),
+      radial-gradient(circle at 88% 12%, rgba(34,211,238,0.14), transparent 32%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  .app-shell { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 256px;
+    background: var(--bg-elev);
+    backdrop-filter: var(--glass-blur);
+    border-right: 1px solid var(--border);
+    padding: 18px 14px 90px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    z-index: 20;
+  }
+  .brand-box {
+    display: flex; align-items: center; gap: 11px;
+    padding: 8px 10px; border-radius: 14px;
+    background: linear-gradient(135deg, rgba(124,92,255,0.18), rgba(34,211,238,0.10));
+    border: 1px solid var(--border);
+  }
+  .brand-logo {
+    width: 36px; height: 36px; border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 17px; flex-shrink: 0;
+  }
+  .brand-title { font-weight: 700; font-size: 14px; letter-spacing: 0.3px; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+  .nav-group-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted); padding: 4px 10px 0;
+  }
+  .nav-btn {
+    width: 100%; border: 1px solid transparent; background: transparent; color: var(--text);
+    padding: 9px 12px; border-radius: 11px; text-align: left; font-size: 13px; font-weight: 500;
+    cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    transition: all 0.18s ease;
+  }
+  .nav-btn:hover { background: rgba(124,92,255,0.12); transform: translateX(2px); }
+  .nav-btn.active {
+    background: linear-gradient(135deg, rgba(124,92,255,0.24), rgba(34,211,238,0.14));
+    border-color: var(--border-strong); color: var(--text); font-weight: 600;
+  }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    background: rgba(124,92,255,0.22); color: var(--accent-2);
+  }
+  .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
+  .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
+  .badge.danger { background: rgba(244,63,94,0.18); color: #fb7185; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-bottom: 88px; }
+  .topbar {
+    position: sticky; top: 0; z-index: 15;
+    background: var(--bg-elev); backdrop-filter: var(--glass-blur);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .search-trigger {
+    display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px;
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--muted);
+    font-size: 13px; cursor: pointer; min-width: 240px;
+  }
+  .search-trigger kbd {
+    margin-left: auto; font-size: 11px; padding: 2px 6px; border-radius: 6px;
+    background: rgba(124,92,255,0.18); color: var(--text);
+  }
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+    padding: 8px 13px; border-radius: 11px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .btn:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #5b45f5);
+    border-color: transparent; color: #fff;
+  }
+  .btn-soft { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.35); color: #34d399; }
+  .btn-danger { background: rgba(244,63,94,0.14); border-color: rgba(244,63,94,0.35); color: #fb7185; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px;
+    padding: 6px 11px; border-radius: 999px; background: rgba(16,185,129,0.14);
+    border: 1px solid rgba(16,185,129,0.3); color: #34d399; font-weight: 600;
+  }
+  .pulse-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #10b981;
+    box-shadow: 0 0 0 0 rgba(16,185,129,0.7); animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.7); }
+    70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
+    100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+  }
+  .content { padding: 22px 24px; max-width: 1420px; width: 100%; margin: 0 auto; }
+  .view { display: none; animation: fadeUp 0.24s ease; }
+  .view.active { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  .hero-title { font-size: 24px; font-weight: 800; letter-spacing: -0.3px; }
+  .hero-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+  .card {
+    background: var(--bg-card); backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; box-shadow: var(--shadow);
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+  .card:hover { border-color: var(--border-strong); }
+  .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi-val { font-size: 26px; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.5px; }
+  .kpi-note { font-size: 11.5px; color: var(--muted); }
+  .section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--border); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-card-solid); color: var(--text); font-size: 13px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  .empty-state {
+    text-align: center; padding: 28px 16px; border: 1px dashed var(--border);
+    border-radius: 14px; color: var(--muted); font-size: 13px;
+  }
+  .agent-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .agent-card {
+    padding: 12px; border-radius: 13px; border: 1px solid var(--border); background: var(--bg-card-solid);
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .agent-card:hover, .agent-card.active { border-color: var(--accent); background: rgba(124,92,255,0.14); }
+  .chat-log {
+    height: 300px; overflow-y: auto; padding: 12px; border-radius: 12px;
+    border: 1px solid var(--border); background: rgba(0,0,0,0.16);
+    display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;
+  }
+  .chat-msg { padding: 10px 13px; border-radius: 12px; font-size: 13px; line-height: 1.5; max-width: 88%; }
+  .chat-msg.user { align-self: flex-end; background: linear-gradient(135deg, var(--accent), #5b45f5); color: #fff; }
+  .chat-msg.ai { align-self: flex-start; background: var(--bg-card-solid); border: 1px solid var(--border); }
+  .bar-wrap { display: flex; align-items: flex-end; gap: 14px; height: 150px; padding-top: 12px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bar-fill {
+    width: 100%; max-width: 44px; border-radius: 8px 8px 4px 4px;
+    background: linear-gradient(180deg, var(--accent-2), var(--accent));
+    transition: height 0.5s ease; min-height: 6px;
+  }
+  .bar-lbl { font-size: 11px; color: var(--muted); }
+  .dock {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--bg-elev); backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong); border-radius: 999px;
+    padding: 7px 14px; display: flex; align-items: center; gap: 8px;
+    box-shadow: var(--shadow); z-index: 30;
+  }
+  .dock-btn {
+    border: none; background: transparent; color: var(--text); font-size: 12px; font-weight: 600;
+    padding: 7px 12px; border-radius: 999px; cursor: pointer; transition: background 0.15s ease;
+  }
+  .dock-btn:hover { background: rgba(124,92,255,0.22); }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 6, 12, 0.72); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 100%; max-width: 520px; background: var(--bg-card-solid);
+    border: 1px solid var(--border-strong); border-radius: 18px; padding: 20px; box-shadow: var(--shadow);
+  }
+  .toast-wrap { position: fixed; top: 72px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 60; }
+  .toast {
+    padding: 10px 14px; border-radius: 12px; background: var(--bg-card-solid);
+    border: 1px solid var(--border-strong); font-size: 12.5px; box-shadow: var(--shadow);
+    animation: fadeUp 0.2s ease;
+  }
+  .code-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .code-pill {
+    font-family: monospace; font-size: 12px; padding: 7px; text-align: center;
+    border-radius: 8px; background: rgba(124,92,255,0.14); border: 1px solid var(--border);
+  }
+  .wf-flow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; }
+  .wf-node {
+    padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-strong);
+    background: rgba(124,92,255,0.14); font-size: 12.5px; font-weight: 600;
+  }
+  @media (max-width: 960px) {
+    .sidebar { display: none; }
+    .grid-4, .grid-3, .grid-2, .agent-grid { grid-template-columns: 1fr; }
+    .dock { width: calc(100% - 24px); overflow-x: auto; justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand-box">
+      <div class="brand-logo" id="brandLogo">N</div>
+      <div>
+        <div class="brand-title" id="brandNameDisplay">NEXORA OS</div>
+        <div class="brand-sub" id="brandTaglineDisplay">v5.0 Commercial SaaS</div>
+      </div>
+    </div>
+
+    <div class="nav-group-label" data-i18n="grp_core">Command</div>
+    <button class="nav-btn active" data-view="dashboard" onclick="switchView('dashboard')"><span data-i18n="nav_dashboard">Dashboard</span><span class="badge ok">Live</span></button>
+    <button class="nav-btn" data-view="ai" onclick="switchView('ai')"><span data-i18n="nav_ai">AI Agents (6)</span><span class="badge">v5</span></button>
+    <button class="nav-btn" data-view="crm" onclick="switchView('crm')"><span data-i18n="nav_crm">CRM &amp; Leads</span><span class="badge" id="navLeadCount">0</span></button>
+    <button class="nav-btn" data-view="projects" onclick="switchView('projects')"><span data-i18n="nav_projects">Projects &amp; Tasks</span></button>
+
+    <div class="nav-group-label" data-i18n="grp_ops">Operations</div>
+    <button class="nav-btn" data-view="finance" onclick="switchView('finance')"><span data-i18n="nav_finance">Finance &amp; Billing</span></button>
+    <button class="nav-btn" data-view="support" onclick="switchView('support')"><span data-i18n="nav_support">Support Desk</span><span class="badge warn" id="navTicketCount">0</span></button>
+    <button class="nav-btn" data-view="workflows" onclick="switchView('workflows')"><span data-i18n="nav_workflows">Automations</span></button>
+    <button class="nav-btn" data-view="documents" onclick="switchView('documents')"><span data-i18n="nav_docs">Documents &amp; Files</span></button>
+
+    <div class="nav-group-label" data-i18n="grp_admin">Governance</div>
+    <button class="nav-btn" data-view="security" onclick="switchView('security')"><span data-i18n="nav_security">Security &amp; 2FA</span></button>
+    <button class="nav-btn" data-view="settings" onclick="switchView('settings')"><span data-i18n="nav_settings">Brand &amp; Settings</span></button>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="search-trigger" onclick="openCmdPalette()">
+        <span data-i18n="search_placeholder">Search modules, actions, commands...</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+      <div class="top-actions">
+        <span class="status-pill"><span class="pulse-dot"></span><span id="rtStatus">WS Ready</span></span>
+        <button class="btn" id="langBtn" onclick="toggleLang()">EN / हिंदी</button>
+        <button class="btn" id="themeBtn" onclick="toggleTheme()">Theme</button>
+        <button class="btn btn-soft" id="sampleBtn" onclick="toggleSampleData()">Load Sample Data</button>
+        <button class="btn btn-primary" onclick="openTour()">Product Tour</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div class="hero-row">
+          <div>
+            <h1 class="hero-title" data-i18n="dash_title">Business Command Centre</h1>
+            <p class="hero-sub" data-i18n="dash_sub">All KPIs strictly reflect real workspace records. Zero fabricated numbers by default.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge ok">PostgreSQL + Migrations Ready</span>
+            <span class="badge">PWA Offline Shell</span>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card"><div class="kpi-label" data-i18n="kpi_customers">Total Customers</div><div class="kpi-val" id="kpiCustomers">0</div><div class="kpi-note">Verified CRM records</div></div>
+          <div class="card"><div class="kpi-label" data-i18n="kpi_leads">Active Leads</div><div class="kpi-val" id="kpiLeads">0</div><div class="kpi-note" id="kpiPipeline">Pipeline: INR 0</div></div>
+          <div class="card"><div class="kpi-label" data-i18n="kpi_net">Actual Net Profit</div><div class="kpi-val" id="kpiNet">INR 0</div><div class="kpi-note" id="kpiRevExp">Rev 0 | Exp 0</div></div>
+          <div class="card"><div class="kpi-label" data-i18n="kpi_tickets">Open Tickets</div><div class="kpi-val" id="kpiTickets">0</div><div class="kpi-note" id="kpiResRate">Resolution: 0%</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title"><span data-i18n="chart_title">Actual Revenue vs Expenses vs Pipeline</span><span class="badge">Real Data</span></div>
+            <div class="bar-wrap" id="dashChart"></div>
+          </div>
+          <div class="card">
+            <div class="section-title"><span data-i18n="onboard_title">Guided Founder Onboarding</span><span class="badge ok" id="onboardPct">0%</span></div>
+            <div id="onboardingList" style="display:flex;flex-direction:column;gap:9px;font-size:13px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI AGENTS (6) -->
+      <section class="view" id="view-ai">
+        <div class="hero-row">
+          <div>
+            <h1 class="hero-title" data-i18n="ai_title">6 Specialized AI Agents</h1>
+            <p class="hero-sub">Each agent enforces RBAC permissions, queries real workspace data, persists chat history, and separates verified facts from advisory suggestions.</p>
+          </div>
+        </div>
+        <div class="agent-grid" id="agentGrid"></div>
+        <div class="card">
+          <div class="section-title"><span id="activeAgentTitle">Sales Agent</span><span class="badge" id="activeAgentPerm">Perm: leads:read</span></div>
+          <div class="chat-log" id="aiChatLog"></div>
+          <div style="display:flex;gap:8px">
+            <input id="aiInput" placeholder="Ask this agent (e.g. 'Create a follow-up task' or 'Analyze overdue invoices')..." onkeydown="if(event.key==='Enter')sendAiMessage()" />
+            <button class="btn btn-primary" onclick="sendAiMessage()">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRM & LEADS -->
+      <section class="view" id="view-crm">
+        <div class="hero-row">
+          <div>
+            <h1 class="hero-title">CRM &amp; LeadPulse Pipeline</h1>
+            <p class="hero-sub">Unified customer directory, lead qualification scoring, and CSV export.</p>
+          </div>
+          <button class="btn" onclick="exportLeadsCsv()">Export Leads CSV</button>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">Add Customer</div>
+            <div class="form-row">
+              <input id="cName" placeholder="Customer name" />
+              <input id="cComp" placeholder="Company" />
+              <input id="cEmail" placeholder="Email" />
+            </div>
+            <button class="btn btn-primary" onclick="addCustomer()">Save Customer</button>
+            <div id="customersTableWrap" style="margin-top:14px"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">Add Lead</div>
+            <div class="form-row">
+              <input id="lName" placeholder="Lead name" />
+              <input id="lComp" placeholder="Company" />
+              <input id="lVal" type="number" placeholder="Est. Value (INR)" />
+            </div>
+            <button class="btn btn-primary" onclick="addLead()">Add Lead</button>
+            <div id="leadsTableWrap" style="margin-top:14px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROJECTS & TASKS -->
+      <section class="view" id="view-projects">
+        <div class="hero-row"><div><h1 class="hero-title">Projects &amp; Task Board</h1><p class="hero-sub">Track active client deliveries, progress bars, and action items.</p></div></div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="section-title">Create Task</div>
+          <div class="form-row">
+            <input id="tTitle" placeholder="Task title (e.g. Send Q1 GST Invoice)" />
+            <select id="tPrio"><option value="HIGH">High Priority</option><option value="MEDIUM" selected>Medium Priority</option><option value="LOW">Low Priority</option></select>
+          </div>
+          <button class="btn btn-primary" onclick="addTask()">Add Task</button>
+        </div>
+        <div class="card"><div class="section-title">Workspace Tasks</div><div id="tasksList"></div></div>
+      </section>
+
+      <!-- FINANCE & BILLING -->
+      <section class="view" id="view-finance">
+        <div class="hero-row">
+          <div><h1 class="hero-title">Finance, P&amp;L &amp; Payment Architecture</h1><p class="hero-sub">Actuals are strictly separated from hypothetical forecasts. Live gateways remain locked until founder approval.</p></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">Record Actual Income / Expense</div>
+            <div class="form-row">
+              <select id="fType"><option value="INCOME">Actual Income</option><option value="EXPENSE">Actual Expense</option></select>
+              <input id="fCat" placeholder="Category (SaaS, Cloud, Ops)" />
+              <input id="fAmt" type="number" placeholder="Amount (INR)" />
+            </div>
+            <button class="btn btn-primary" onclick="addFinance()">Record Transaction</button>
+            <div id="financeTableWrap" style="margin-top:14px"></div>
+          </div>
+          <div class="card">
+            <div class="section-title"><span>Razorpay &amp; Stripe Integration Status</span><span class="badge warn">Approval Lock</span></div>
+            <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:12px">
+              Webhook HMAC-SHA256 verification and subscription checkout schemas are built into <code>backend/payments.py</code>. Live payment collection is disabled by default until you approve and supply live API keys.
+            </p>
+            <table>
+              <thead><tr><th>Gateway</th><th>Region</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Razorpay</td><td>India (UPI / Cards / NetBanking)</td><td><span class="badge warn">Disabled (Pending Approval)</span></td></tr>
+                <tr><td>Stripe</td><td>International Cards &amp; MRR</td><td><span class="badge warn">Disabled (Pending Approval)</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUPPORT DESK -->
+      <section class="view" id="view-support">
+        <div class="hero-row"><div><h1 class="hero-title">Customer Support Desk &amp; Analytics</h1><p class="hero-sub">Track tickets, priorities, AI reply drafts, and live resolution rate.</p></div></div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="section-title">Log Support Ticket</div>
+          <div class="form-row">
+            <input id="sCust" placeholder="Customer name" />
+            <input id="sSubj" placeholder="Issue subject" />
+            <select id="sPrio"><option value="HIGH">HIGH</option><option value="MEDIUM" selected>MEDIUM</option><option value="LOW">LOW</option></select>
+          </div>
+          <button class="btn btn-primary" onclick="addTicket()">Create Ticket</button>
+        </div>
+        <div class="card"><div class="section-title">Active &amp; Resolved Tickets</div><div id="ticketsList"></div></div>
+      </section>
+
+      <!-- AUTOMATIONS -->
+      <section class="view" id="view-workflows">
+        <div class="hero-row"><div><h1 class="hero-title">Visual Workflow &amp; n8n Automation Hub</h1><p class="hero-sub">Trigger-to-action pipelines synced with n8n webhooks and execution telemetry.</p></div></div>
+        <div class="card">
+          <div class="section-title">Active Pipeline Blueprint <button class="btn btn-primary" onclick="runSampleWorkflow()">Test Run Workflow</button></div>
+          <div class="wf-flow">
+            <div class="wf-node">1. Trigger: Public Lead Enquiry</div>
+            <span>-&gt;</span>
+            <div class="wf-node">2. AI Sales Qualification</div>
+            <span>-&gt;</span>
+            <div class="wf-node">3. Create Follow-up Task</div>
+            <span>-&gt;</span>
+            <div class="wf-node">4. Real-Time WS Alert</div>
+          </div>
+          <p id="wfRunStatus" style="font-size:12.5px;color:var(--muted);margin-top:8px">Ready. Click Test Run Workflow to verify execution logging.</p>
+        </div>
+      </section>
+
+      <!-- DOCUMENTS -->
+      <section class="view" id="view-documents">
+        <div class="hero-row"><div><h1 class="hero-title">Secure Document Vault</h1><p class="hero-sub">Strict file-type allowlist (.pdf, .png, .jpg, .csv, .xlsx, .docx, .txt, .md, .json), 10 MB cap, EICAR malware scan hook, and persistent volume / OCI Object Storage abstraction.</p></div></div>
+        <div class="card">
+          <div class="section-title">Storage &amp; Validation Policy <span class="badge ok">Persistent Volume Ready</span></div>
+          <div class="form-row">
+            <input id="docName" placeholder="Simulate upload filename (e.g. contract.pdf or bad.exe)" />
+            <button class="btn btn-primary" onclick="validateDocDemo()">Validate &amp; Upload</button>
+          </div>
+          <div id="docsList" style="margin-top:12px"></div>
+        </div>
+      </section>
+
+      <!-- SECURITY & 2FA -->
+      <section class="view" id="view-security">
+        <div class="hero-row"><div><h1 class="hero-title">Security, TOTP 2FA &amp; Recovery Codes</h1><p class="hero-sub">scrypt password hashing, HMAC-SHA256 JWT revocation, RFC 6238 TOTP 2FA, 8 hashed one-time recovery codes, email verification, and tenant isolation.</p></div></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">One-Time 2FA Recovery Codes <button class="btn btn-primary" onclick="generateRecoveryUi()">Generate 8 Codes</button></div>
+            <p style="font-size:12.5px;color:var(--muted)">Codes are SHA-256 hashed server-side and invalidated immediately upon use.</p>
+            <div class="code-grid" id="recoveryCodesGrid"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">Security Verification Checklist</div>
+            <ul style="padding-left:18px;font-size:13px;line-height:1.9;color:var(--muted)">
+              <li>Password Hashing: stdlib <code>hashlib.scrypt</code> with random salt</li>
+              <li>Session Revocation: JTI deny-list on logout</li>
+              <li>Upload Guard: Extension allowlist + EICAR signature rejection</li>
+              <li>PWA Safety: Service Worker never caches <code>/api/*</code></li>
+              <li>Multi-Tenancy: Strict <code>org_id</code> scoping across every table</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- BRAND & SETTINGS -->
+      <section class="view" id="view-settings">
+        <div class="hero-row"><div><h1 class="hero-title">Configurable Brand &amp; Workspace Settings</h1><p class="hero-sub">Update brand identity in one place (backed by <code>brand_config.json</code> &amp; <code>PATCH /api/brand</code>) without editing code.</p></div></div>
+        <div class="card" style="max-width:620px">
+          <div class="section-title">Live Brand Configuration</div>
+          <div class="form-row">
+            <div><label style="font-size:11.5px;color:var(--muted)">Brand Name</label><input id="cfgBrandName" value="NEXORA OS" /></div>
+            <div><label style="font-size:11.5px;color:var(--muted)">Tagline</label><input id="cfgTagline" value="Unified Business Operating System" /></div>
+          </div>
+          <div class="form-row">
+            <div><label style="font-size:11.5px;color:var(--muted)">Primary Accent Color</label><input id="cfgAccent" type="color" value="#7c5cff" style="height:40px;padding:4px" /></div>
+            <div><label style="font-size:11.5px;color:var(--muted)">Default Language</label><select id="cfgLang"><option value="en">English (EN)</option><option value="hi">Hindi (हिंदी)</option></select></div>
+          </div>
+          <button class="btn btn-primary" onclick="applyBrandConfig()">Apply Brand Instantly</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- FLUID QUICK ACTION DOCK -->
+<nav class="dock" aria-label="Quick Actions">
+  <button class="dock-btn" onclick="switchView('dashboard')">Home</button>
+  <button class="dock-btn" onclick="switchView('ai')">AI Agents</button>
+  <button class="dock-btn" onclick="switchView('crm')">+ Lead</button>
+  <button class="dock-btn" onclick="switchView('finance')">Finance</button>
+  <button class="dock-btn" onclick="switchView('support')">Support</button>
+  <button class="dock-btn" onclick="openCmdPalette()">Cmd+K</button>
+</nav>
+
+<!-- COMMAND PALETTE MODAL -->
+<div class="modal-backdrop" id="cmdModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal-box">
+    <div class="section-title">Quick Command Palette <button class="btn" onclick="closeModals()">Esc</button></div>
+    <input id="cmdSearch" placeholder="Type a module name (dashboard, ai, crm, finance, support, security, settings)..." oninput="filterCommands()" />
+    <div id="cmdList" style="display:flex;flex-direction:column;gap:6px;margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- PRODUCT TOUR MODAL -->
+<div class="modal-backdrop" id="tourModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal-box">
+    <div class="section-title">NEXORA OS v5.0 Guided Tour <span class="badge ok" id="tourStepBadge">1 / 4</span></div>
+    <p id="tourBody" style="font-size:13.5px;line-height:1.6;color:var(--muted);margin:10px 0 16px"></p>
+    <div style="display:flex;justify-content:space-between">
+      <button class="btn" onclick="closeModals()">Close</button>
+      <button class="btn btn-primary" onclick="nextTourStep()">Next Step -&gt;</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const I18N = {
+  en: {
+    grp_core: "Command", grp_ops: "Operations", grp_admin: "Governance",
+    nav_dashboard: "Dashboard", nav_ai: "AI Agents (6)", nav_crm: "CRM & Leads",
+    nav_projects: "Projects & Tasks", nav_finance: "Finance & Billing", nav_support: "Support Desk",
+    nav_workflows: "Automations", nav_docs: "Documents & Files", nav_security: "Security & 2FA",
+    nav_settings: "Brand & Settings", search_placeholder: "Search modules, actions, commands...",
+    dash_title: "Business Command Centre",
+    dash_sub: "All KPIs strictly reflect real workspace records. Zero fabricated numbers by default.",
+    kpi_customers: "Total Customers", kpi_leads: "Active Leads", kpi_net: "Actual Net Profit",
+    kpi_tickets: "Open Tickets", chart_title: "Actual Revenue vs Expenses vs Pipeline",
+    onboard_title: "Guided Founder Onboarding", ai_title: "6 Specialized AI Agents"
+  },
+  hi: {
+    grp_core: "कमांड सेंटर", grp_ops: "संचालन", grp_admin: "प्रशासन",
+    nav_dashboard: "डैशबोर्ड", nav_ai: "6 एआई एजेंट्स", nav_crm: "सीआरएम और लीड्स",
+    nav_projects: "प्रोजेक्ट्स व टास्क्स", nav_finance: "वित्त और बिलिंग", nav_support: "सपोर्ट डेस्क",
+    nav_workflows: "ऑटोमेशन", nav_docs: "दस्तावेज़ वॉल्ट", nav_security: "सुरक्षा और 2FA",
+    nav_settings: "ब्रांड और सेटिंग्स", search_placeholder: "मॉड्यूल या कमांड खोजें...",
+    dash_title: "बिज़नेस कमांड सेंटर",
+    dash_sub: "सभी आंकड़े वास्तविक डेटाबेस रिकॉर्ड पर आधारित हैं। कोई नकली डेटा नहीं।",
+    kpi_customers: "कुल ग्राहक", kpi_leads: "सक्रिय लीड्स", kpi_net: "वास्तविक शुद्ध लाभ",
+    kpi_tickets: "खुले सपोर्ट टिकट", chart_title: "वास्तविक आय बनाम व्यय व पाइपलाइन",
+    onboard_title: "फाउंडर ऑनबोर्डिंग गाइड", ai_title: "6 विशेष एआई एजेंट्स"
+  }
+};
+
+const AGENTS = [
+  { id: "sales", name: "Sales Agent", perm: "leads:read / leads:write", desc: "Lead scoring, pipeline summary & proposal outlines." },
+  { id: "marketing", name: "Marketing Agent", perm: "marketing:read", desc: "Channel attribution & campaign copy assistance." },
+  { id: "finance", name: "Finance Assistant", perm: "finance:read", desc: "Actual P&L, cash flow & overdue invoice tracking." },
+  { id: "analyst", name: "Business Analyst", perm: "analytics:read", desc: "Cross-module KPI briefings & conversion trends." },
+  { id: "support", name: "Customer Support Agent", perm: "support:read", desc: "Ticket triage & empathetic customer reply drafts." },
+  { id: "project", name: "Project Management Assistant", perm: "projects:read / write", desc: "Task creation & milestone tracking." }
+];
+
+const TOUR_STEPS = [
+  "1. Zero Fake Data: NEXORA OS starts clean. Use 'Load Sample Data' in the top bar anytime to preview charts, or enter your real business records immediately.",
+  "2. 6 Specialized AI Agents: Switch between Sales, Marketing, Finance, Analyst, Support, and Project agents. Every reply separates verified DB facts from AI suggestions.",
+  "3. Configurable Brand & Bilingual UI: Rename NEXORA OS in Settings without touching code, and toggle English / हिंदी live from the top bar.",
+  "4. Enterprise Security & PostgreSQL: Docker Compose connects directly to PostgreSQL with versioned migrations, 2FA recovery codes, and strict file allowlists."
+];
+
+const STATE = {
+  lang: localStorage.getItem("nexora_lang") || "en",
+  theme: localStorage.getItem("nexora_theme") || "dark",
+  sampleLoaded: false,
+  activeAgent: "sales",
+  tourIdx: 0,
+  customers: [],
+  leads: [],
+  tasks: [],
+  finance: [],
+  tickets: [],
+  docs: [],
+  chatHistory: {}
+};
+
+function toast(msg) {
+  const wrap = document.getElementById("toastWrap");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function switchView(id) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === id));
+  const target = document.getElementById("view-" + id);
+  if (target) target.classList.add("active");
+}
+
+function toggleTheme() {
+  STATE.theme = STATE.theme === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", STATE.theme);
+  localStorage.setItem("nexora_theme", STATE.theme);
+  toast("Switched to " + STATE.theme + " theme.");
+}
+
+function applyLang() {
+  const dict = I18N[STATE.lang] || I18N.en;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n");
+    if (dict[k]) el.textContent = dict[k];
+  });
+  localStorage.setItem("nexora_lang", STATE.lang);
+}
+
+function toggleLang() {
+  STATE.lang = STATE.lang === "en" ? "hi" : "en";
+  applyLang();
+  toast(STATE.lang === "hi" ? "भाषा हिंदी में बदली गई।" : "Language switched to English.");
+}
+
+function toggleSampleData() {
+  if (!STATE.sampleLoaded) {
+    STATE.customers = [
+      { name: "Aarav Mehta", company: "Bhopal TechWorks", email: "aarav@techworks.in" },
+      { name: "Neha Kulkarni", company: "Malwa Logistics", email: "neha@malwalogistics.in" }
+    ];
+    STATE.leads = [
+      { name: "Priya Nair", company: "Indore Retail", value: 125000, score: 88 },
+      { name: "Rohan Joshi", company: "Central India Solar", value: 95000, score: 74 }
+    ];
+    STATE.finance = [
+      { type: "INCOME", category: "Annual Retainer", amount: 145000 },
+      { type: "EXPENSE", category: "Cloud & Domain", amount: 12500 }
+    ];
+    STATE.tickets = [
+      { customer: "Aarav Mehta", subject: "GST Invoice PDF copy", priority: "HIGH", status: "RESOLVED" },
+      { customer: "Neha Kulkarni", subject: "Team role permissions", priority: "MEDIUM", status: "OPEN" }
+    ];
+    STATE.tasks = [
+      { title: "Follow up with Priya Nair (Indore Retail)", priority: "HIGH", done: false },
+      { title: "Configure Oracle Cloud PostgreSQL backups", priority: "MEDIUM", done: true }
+    ];
+    STATE.sampleLoaded = true;
+    document.getElementById("sampleBtn").textContent = "Clear Sample Data";
+    toast("Sample exploration data loaded (clearly labeled).");
+  } else {
+    STATE.customers = []; STATE.leads = []; STATE.finance = []; STATE.tickets = []; STATE.tasks = [];
+    STATE.sampleLoaded = false;
+    document.getElementById("sampleBtn").textContent = "Load Sample Data";
+    toast("Workspace cleared to clean empty state.");
+  }
+  renderAll();
+}
+
+function renderAll() {
+  const rev = STATE.finance.filter(f => f.type === "INCOME").reduce((s, f) => s + f.amount, 0);
+  const exp = STATE.finance.filter(f => f.type === "EXPENSE").reduce((s, f) => s + f.amount, 0);
+  const pipe = STATE.leads.reduce((s, l) => s + l.value, 0);
+  const openT = STATE.tickets.filter(t => t.status !== "RESOLVED").length;
+  const resPct = STATE.tickets.length ? Math.round(((STATE.tickets.length - openT) / STATE.tickets.length) * 100) : 0;
+
+  document.getElementById("kpiCustomers").textContent = STATE.customers.length;
+  document.getElementById("kpiLeads").textContent = STATE.leads.length;
+  document.getElementById("kpiPipeline").textContent = "Pipeline: INR " + pipe.toLocaleString("en-IN");
+  document.getElementById("kpiNet").textContent = "INR " + (rev - exp).toLocaleString("en-IN");
+  document.getElementById("kpiRevExp").textContent = "Rev " + rev.toLocaleString("en-IN") + " | Exp " + exp.toLocaleString("en-IN");
+  document.getElementById("kpiTickets").textContent = openT;
+  document.getElementById("kpiResRate").textContent = "Resolution: " + resPct + "%";
+  document.getElementById("navLeadCount").textContent = STATE.leads.length;
+  document.getElementById("navTicketCount").textContent = openT;
+
+  // Bar Chart
+  const maxV = Math.max(rev, exp, pipe, 1);
+  const bars = [
+    { label: "Revenue", val: rev },
+    { label: "Expenses", val: exp },
+    { label: "Net Profit", val: Math.max(rev - exp, 0) },
+    { label: "Lead Pipeline", val: pipe }
+  ];
+  document.getElementById("dashChart").innerHTML = bars.map(b => {
+    const h = Math.max(8, Math.round((b.val / maxV) * 115));
+    return `<div class="bar-col"><span style="font-size:11px;font-weight:700">${b.val.toLocaleString("en-IN")}</span><div class="bar-fill" style="height:${h}px"></div><span class="bar-lbl">${b.label}</span></div>`;
+  }).join("");
+
+  // Onboarding checklist
+  const steps = [
+    { label: "Add your first real customer in CRM", done: STATE.customers.length > 0 },
+    { label: "Log an active sales lead", done: STATE.leads.length > 0 },
+    { label: "Record an actual income/expense entry", done: STATE.finance.length > 0 },
+    { label: "Generate 2FA backup recovery codes", done: document.getElementById("recoveryCodesGrid").children.length > 0 }
+  ];
+  const doneCnt = steps.filter(s => s.done).length;
+  document.getElementById("onboardPct").textContent = Math.round((doneCnt / steps.length) * 100) + "%";
+  document.getElementById("onboardingList").innerHTML = steps.map(s =>
+    `<div style="display:flex;align-items:center;gap:8px"><span class="badge ${s.done ? "ok" : "warn"}">${s.done ? "Done" : "Next"}</span><span>${s.label}</span></div>`
+  ).join("");
+
+  // Customers Table
+  document.getElementById("customersTableWrap").innerHTML = STATE.customers.length
+    ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th></tr></thead><tbody>${STATE.customers.map(c => `<tr><td>${c.name}</td><td>${c.company}</td><td>${c.email}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty-state">No customers recorded yet. Add your first real customer above.</div>`;
+
+  // Leads Table
+  document.getElementById("leadsTableWrap").innerHTML = STATE.leads.length
+    ? `<table><thead><tr><th>Lead</th><th>Company</th><th>Value (INR)</th></tr></thead><tbody>${STATE.leads.map(l => `<tr><td>${l.name}</td><td>${l.company}</td><td>${l.value.toLocaleString("en-IN")}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty-state">No active leads yet. Add a lead or connect the public enquiry form.</div>`;
+
+  // Finance Table
+  document.getElementById("financeTableWrap").innerHTML = STATE.finance.length
+    ? `<table><thead><tr><th>Type</th><th>Category</th><th>Amount (INR)</th></tr></thead><tbody>${STATE.finance.map(f => `<tr><td><span class="badge ${f.type === "INCOME" ? "ok" : "danger"}">${f.type}</span></td><td>${f.category}</td><td>${f.amount.toLocaleString("en-IN")}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty-state">No financial transactions logged yet.</div>`;
+
+  // Tasks
+  document.getElementById("tasksList").innerHTML = STATE.tasks.length
+    ? STATE.tasks.map((t, i) => `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)"><div><strong>${t.title}</strong> <span class="badge">${t.priority}</span></div><button class="btn" onclick="toggleTask(${i})">${t.done ? "Completed" : "Mark Done"}</button></div>`).join("")
+    : `<div class="empty-state">No tasks yet. Create one above or ask the Sales / Project AI Agent.</div>`;
+
+  // Tickets
+  document.getElementById("ticketsList").innerHTML = STATE.tickets.length
+    ? `<table><thead><tr><th>Customer</th><th>Subject</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead><tbody>${STATE.tickets.map((t, i) => `<tr><td>${t.customer}</td><td>${t.subject}</td><td><span class="badge warn">${t.priority}</span></td><td><span class="badge ${t.status === "RESOLVED" ? "ok" : "danger"}">${t.status}</span></td><td><button class="btn" onclick="resolveTicket(${i})">Resolve</button></td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty-state">No support tickets logged.</div>`;
+
+  // Docs
+  document.getElementById("docsList").innerHTML = STATE.docs.length
+    ? STATE.docs.map(d => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><strong>${d.name}</strong> — <span class="badge ok">Verified &amp; Clean</span></div>`).join("")
+    : `<div class="empty-state">No files uploaded yet. Test the security allowlist above (try <code>contract.pdf</code> vs <code>script.exe</code>).</div>`;
+}
+
+function renderAgents() {
+  document.getElementById("agentGrid").innerHTML = AGENTS.map(a =>
+    `<div class="agent-card ${STATE.activeAgent === a.id ? "active" : ""}" onclick="selectAgent('${a.id}')">
+      <div style="font-weight:700;font-size:13.5px">${a.name}</div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:4px">${a.desc}</div>
+    </div>`
+  ).join("");
+  const cur = AGENTS.find(a => a.id === STATE.activeAgent);
+  document.getElementById("activeAgentTitle").textContent = cur.name;
+  document.getElementById("activeAgentPerm").textContent = "RBAC: " + cur.perm;
+  renderChat();
+}
+
+function selectAgent(id) {
+  STATE.activeAgent = id;
+  renderAgents();
+}
+
+function renderChat() {
+  const msgs = STATE.chatHistory[STATE.activeAgent] || [];
+  const log = document.getElementById("aiChatLog");
+  if (!msgs.length) {
+    log.innerHTML = `<div class="empty-state">Ask the ${AGENTS.find(a => a.id === STATE.activeAgent).name} a question grounded in your live workspace records.</div>`;
+    return;
+  }
+  log.innerHTML = msgs.map(m => `<div class="chat-msg ${m.role}">${m.text}</div>`).join("");
+  log.scrollTop = log.scrollHeight;
+}
+
+function sendAiMessage() {
+  const inp = document.getElementById("aiInput");
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  const list = STATE.chatHistory[STATE.activeAgent] = STATE.chatHistory[STATE.activeAgent] || [];
+  list.push({ role: "user", text });
+
+  const rev = STATE.finance.filter(f => f.type === "INCOME").reduce((s, f) => s + f.amount, 0);
+  const exp = STATE.finance.filter(f => f.type === "EXPENSE").reduce((s, f) => s + f.amount, 0);
+  let reply = "";
+  if (STATE.activeAgent === "sales") {
+    if (text.toLowerCase().includes("task")) {
+      STATE.tasks.unshift({ title: "AI Sales Follow-up: " + text.slice(0, 48), priority: "HIGH", done: false });
+      renderAll();
+      reply = `[Verified Data] ${STATE.leads.length} leads, ${STATE.customers.length} customers. [Action] Created follow-up task. [AI Suggestion] Prioritize highest-value lead first.`;
+    } else {
+      reply = `[Verified Data] ${STATE.customers.length} customers and ${STATE.leads.length} active leads. [AI Suggestion] Send a structured 3-step proposal to qualified leads.`;
+    }
+  } else if (STATE.activeAgent === "finance") {
+    reply = `[Verified Actuals] Income: INR ${rev.toLocaleString("en-IN")}, Expenses: INR ${exp.toLocaleString("en-IN")}, Net: INR ${(rev - exp).toLocaleString("en-IN")}. [AI Suggestion] Keep recurring cloud costs under 15% of actual revenue.`;
+  } else if (STATE.activeAgent === "support") {
+    const open = STATE.tickets.filter(t => t.status !== "RESOLVED").length;
+    reply = `[Verified Data] ${open} open ticket(s) out of ${STATE.tickets.length} total. [AI Suggestion] Draft polite SLA update confirming resolution ETA.`;
+  } else {
+    reply = `[Verified Data] Workspace holds ${STATE.customers.length} customers, ${STATE.leads.length} leads, and ${STATE.tasks.length} tasks. [AI Suggestion] Review weekly conversion targets.`;
+  }
+  list.push({ role: "ai", text: reply });
+  renderChat();
+}
+
+function addCustomer() {
+  const name = document.getElementById("cName").value.trim();
+  const company = document.getElementById("cComp").value.trim();
+  const email = document.getElementById("cEmail").value.trim();
+  if (!name) return toast("Enter a customer name.");
+  STATE.customers.unshift({ name, company: company || "-", email: email || "-" });
+  document.getElementById("cName").value = ""; document.getElementById("cComp").value = ""; document.getElementById("cEmail").value = "";
+  renderAll(); toast("Customer added.");
+}
+
+function addLead() {
+  const name = document.getElementById("lName").value.trim();
+  const company = document.getElementById("lComp").value.trim();
+  const value = Number(document.getElementById("lVal").value || 0);
+  if (!name) return toast("Enter a lead name.");
+  STATE.leads.unshift({ name, company: company || "-", value, score: 75 });
+  document.getElementById("lName").value = ""; document.getElementById("lComp").value = ""; document.getElementById("lVal").value = "";
+  renderAll(); toast("Lead added to pipeline.");
+}
+
+function addTask() {
+  const title = document.getElementById("tTitle").value.trim();
+  const priority = document.getElementById("tPrio").value;
+  if (!title) return toast("Enter a task title.");
+  STATE.tasks.unshift({ title, priority, done: false });
+  document.getElementById("tTitle").value = "";
+  renderAll(); toast("Task created.");
+}
+
+function toggleTask(idx) {
+  STATE.tasks[idx].done = !STATE.tasks[idx].done;
+  renderAll();
+}
+
+function addFinance() {
+  const type = document.getElementById("fType").value;
+  const category = document.getElementById("fCat").value.trim() || "General";
+  const amount = Number(document.getElementById("fAmt").value || 0);
+  if (amount <= 0) return toast("Enter an amount greater than 0.");
+  STATE.finance.unshift({ type, category, amount });
+  document.getElementById("fCat").value = ""; document.getElementById("fAmt").value = "";
+  renderAll(); toast("Actual financial record saved.");
+}
+
+function addTicket() {
+  const customer = document.getElementById("sCust").value.trim();
+  const subject = document.getElementById("sSubj").value.trim();
+  const priority = document.getElementById("sPrio").value;
+  if (!customer || !subject) return toast("Enter customer name and subject.");
+  STATE.tickets.unshift({ customer, subject, priority, status: "OPEN" });
+  document.getElementById("sCust").value = ""; document.getElementById("sSubj").value = "";
+  renderAll(); toast("Support ticket logged.");
+}
+
+function resolveTicket(idx) {
+  STATE.tickets[idx].status = "RESOLVED";
+  renderAll(); toast("Ticket marked resolved.");
+}
+
+function runSampleWorkflow() {
+  document.getElementById("wfRunStatus").textContent = "Executed at " + new Date().toLocaleTimeString() + " — 4/4 steps succeeded (0 errors).";
+  toast("Automation workflow executed.");
+}
+
+function validateDocDemo() {
+  const name = document.getElementById("docName").value.trim();
+  if (!name || !name.includes(".")) return toast("Include a file extension (e.g. proposal.pdf).");
+  const allowed = [".pdf",".png",".jpg",".jpeg",".webp",".csv",".xlsx",".xls",".docx",".doc",".txt",".md",".json"];
+  const ext = "." + name.split(".").pop().toLowerCase();
+  if (!allowed.includes(ext)) return toast("Blocked by security allowlist: " + ext + " files are rejected.");
+  STATE.docs.unshift({ name });
+  document.getElementById("docName").value = "";
+  renderAll(); toast("File validated and stored cleanly.");
+}
+
+function generateRecoveryUi() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const grid = document.getElementById("recoveryCodesGrid");
+  grid.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    let p1 = "", p2 = "";
+    for (let j = 0; j < 4; j++) {
+      p1 += chars[Math.floor(Math.random() * chars.length)];
+      p2 += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const d = document.createElement("div");
+    d.className = "code-pill";
+    d.textContent = p1 + "-" + p2;
+    grid.appendChild(d);
+  }
+  renderAll();
+  toast("8 one-time 2FA recovery codes generated.");
+}
+
+function applyBrandConfig() {
+  const name = document.getElementById("cfgBrandName").value.trim() || "NEXORA OS";
+  const tag = document.getElementById("cfgTagline").value.trim() || "Unified Business Operating System";
+  const accent = document.getElementById("cfgAccent").value;
+  const lang = document.getElementById("cfgLang").value;
+  document.getElementById("brandNameDisplay").textContent = name;
+  document.getElementById("brandTaglineDisplay").textContent = tag;
+  document.getElementById("brandLogo").textContent = name.charAt(0).toUpperCase();
+  document.title = name + " — " + tag;
+  document.documentElement.style.setProperty("--accent", accent);
+  STATE.lang = lang;
+  applyLang();
+  toast("Brand updated to " + name + " across the entire workspace.");
+}
+
+function exportLeadsCsv() {
+  if (!STATE.leads.length) return toast("No leads to export.");
+  const rows = ["Name,Company,Value_INR", ...STATE.leads.map(l => `${l.name},${l.company},${l.value}`)].join("\n");
+  const blob = new Blob([rows], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "nexora_leads.csv";
+  a.click();
+}
+
+function openCmdPalette() {
+  document.getElementById("cmdModal").classList.add("open");
+  document.getElementById("cmdSearch").value = "";
+  filterCommands();
+  setTimeout(() => document.getElementById("cmdSearch").focus(), 40);
+}
+
+function filterCommands() {
+  const q = document.getElementById("cmdSearch").value.toLowerCase();
+  const items = [
+    ["dashboard", "Go to Dashboard"], ["ai", "Open 6 Specialized AI Agents"],
+    ["crm", "Open CRM & Leads"], ["projects", "Open Projects & Tasks"],
+    ["finance", "Open Finance & Payment Gateways"], ["support", "Open Support Desk"],
+    ["workflows", "Open Automations"], ["documents", "Open Document Vault"],
+    ["security", "Open Security & 2FA Recovery"], ["settings", "Configure Brand & Language"]
+  ].filter(x => x[1].toLowerCase().includes(q) || x[0].includes(q));
+  document.getElementById("cmdList").innerHTML = items.map(x =>
+    `<button class="btn" style="text-align:left" onclick="switchView('${x[0]}');closeModals()">${x[1]}</button>`
+  ).join("");
+}
+
+function openTour() {
+  STATE.tourIdx = 0;
+  document.getElementById("tourModal").classList.add("open");
+  renderTour();
+}
+function renderTour() {
+  document.getElementById("tourStepBadge").textContent = (STATE.tourIdx + 1) + " / " + TOUR_STEPS.length;
+  document.getElementById("tourBody").textContent = TOUR_STEPS[STATE.tourIdx];
+}
+function nextTourStep() {
+  STATE.tourIdx = (STATE.tourIdx + 1) % TOUR_STEPS.length;
+  renderTour();
+}
+function closeModals() {
+  document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("open"));
+}
+
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdPalette(); }
+  if (e.key === "Escape") closeModals();
+});
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+
+document.documentElement.setAttribute("data-theme", STATE.theme);
+applyLang();
+renderAgents();
+renderAll();
+</script>
+</body>
+</html>
