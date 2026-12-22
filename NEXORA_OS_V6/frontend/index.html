@@ -394,7 +394,13 @@ const STATE = {
 async function apiJson(path, options = {}) {
   const response = await fetch(path, { credentials: "same-origin", ...options, headers: { ...(options.headers || {}), ...(options.body && typeof options.body === "string" ? {"Content-Type":"application/json"} : {}) } });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.detail || "Request failed (" + response.status + ").");
+  if (!response.ok) {
+    if (response.status === 401 && STATE.route.startsWith("/app")) {
+      STATE.authenticated = false; STATE.user = null; STATE.loadedRoutes = {};
+      navigate("/login");
+    }
+    throw new Error(payload.detail || "Request failed (" + response.status + ").");
+  }
   return payload;
 }
 
@@ -705,21 +711,26 @@ async function doRegister() {
   if (password.length < 8) { err.style.display = "block"; err.textContent = t("err_pw_len"); return; }
   if (password !== confirm_password) { err.style.display = "block"; err.textContent = t("err_pw_match"); return; }
   err.style.display = "none";
-  if (IS_SERVER) {
-    try {
-      const r = await fetch("/api/v6/auth/register", { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, company_name, email, password, confirm_password, terms_accepted: true}) });
-      const d = await r.json();
-      if (!r.ok) { err.style.display = "block"; err.textContent = d.detail || "Registration could not be completed."; return; }
-      STATE.authenticated = true; STATE.user = d.user; STATE.orgs = [{ id: d.user.org_id, name: company_name, role: "owner" }]; STATE.activeOrgId = d.user.org_id;
-      navigate("/app/dashboard"); return;
-    } catch (e) {}
+  if (!IS_SERVER) {
+    err.style.display = "block"; err.textContent = "Workspace creation requires the live server. Please open this site on its Render URL.";
+    return;
   }
-  STATE.authenticated = true; STATE.user = { full_name, email, role: "owner" };
-  STATE.orgs = [{ id: 1, name: company_name, role: "owner" }]; STATE.activeOrgId = 1;
-  toast("Workspace created!");
-  navigate("/app/dashboard");
+  try {
+    const r = await fetch("/api/v6/auth/register", { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, company_name, email, password, confirm_password, terms_accepted: true}) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { err.style.display = "block"; err.textContent = d.detail || "Registration could not be completed. Please try again."; return; }
+    if (!d.user || !d.user.org_id) { err.style.display = "block"; err.textContent = "The server did not confirm workspace creation. Please try again."; return; }
+    STATE.authenticated = true; STATE.user = d.user;
+    STATE.orgs = [{ id: d.user.org_id, name: company_name, role: "owner" }];
+    STATE.activeOrgId = d.user.org_id;
+    STATE.loadedRoutes = {};
+    toast("Workspace created on the server.");
+    navigate("/app/dashboard");
+  } catch (e) {
+    err.style.display = "block";
+    err.textContent = "Could not reach the registration service. Wait for the server to wake, then try again. No workspace was created.";
+  }
 }
-
 async function logoutSession() {
   if (IS_SERVER) { try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {} }
   STATE.authenticated = false; STATE.user = null;
@@ -796,7 +807,7 @@ function renderAppModule() {
   const exp = d.finance.filter(x => (x.type || x.record_type) === "EXPENSE").reduce((s, x) => s + Number(x.amount || 0), 0);
   if (IS_SERVER && STATE.authenticated && ["/app/dashboard","/app/crm","/app/projects","/app/finance","/app/support","/app/team","/app/ai-agents"].includes(r) && !STATE.loadedRoutes[r]) {
     root.innerHTML = '<div class="card" role="status">Loading workspace data…</div>';
-    loadWorkspaceRoute(r).then(() => { if (STATE.route === r) renderAppModule(); }).catch(e => { delete STATE.loadedRoutes[r]; root.innerHTML = '<div class="card"><h2>Could not load this workspace section</h2><p>' + String(e.message || "API request failed.").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])) + '</p><button class="btn btn-primary" onclick="STATE.loadedRoutes[STATE.route]=false;renderAppModule()">Retry</button></div>'; });
+    loadWorkspaceRoute(r).then(() => { if (STATE.route === r) renderAppModule(); }).catch(e => { if (STATE.route !== r) return; delete STATE.loadedRoutes[r]; root.innerHTML = '<div class="card"><h2>Could not load this workspace section</h2><p>' + String(e.message || "API request failed.").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])) + '</p><button class="btn btn-primary" onclick="STATE.loadedRoutes[STATE.route]=false;renderAppModule()">Retry</button></div>'; });
     return;
   }
 
