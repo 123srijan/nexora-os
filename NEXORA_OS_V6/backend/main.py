@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 import ai_agents
 import payments
 import auth_providers
+import email_service
 import billing
 import storage as storage_mod
 from fastapi import WebSocket, WebSocketDisconnect
@@ -194,6 +195,7 @@ def get_current_user(request: Request, authorization: Optional[str] = Header(def
             raise HTTPException(status_code=401, detail="Token has been revoked")
         row = conn.execute(
             """SELECT u.id, u.org_id, u.full_name, u.email, u.role, u.department, u.is_active,
+                      u.session_version,
                       o.name AS org_name, o.slug AS org_slug, o.currency, o.timezone, o.theme, o.plan
                FROM users u JOIN organisations o ON o.id = u.org_id
                WHERE u.id = ? AND u.org_id = ?""",
@@ -201,6 +203,10 @@ def get_current_user(request: Request, authorization: Optional[str] = Header(def
         ).fetchone()
         if not row or not row["is_active"]:
             raise HTTPException(status_code=401, detail="User account inactive or missing")
+        token_sv = int(payload.get("sv", 1))
+        db_sv = int(row["session_version"]) if row["session_version"] is not None else 1
+        if token_sv != db_sv:
+            raise HTTPException(status_code=401, detail="Session has been invalidated. Please sign in again.")
         user = dict(row)
         user["jti"] = payload["jti"]
         user["exp"] = payload["exp"]
@@ -446,7 +452,7 @@ def login(payload: LoginRequest, request: Request):
             conn.execute("INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, 'client', '2FA_FAILED', ?)", (row["org_id"], row["email"], utc_now()))
             conn.commit()
             raise HTTPException(status_code=401, detail="Valid 2FA TOTP code required")
-        token, _, exp = create_access_token(row["id"], row["org_id"], row["email"], row["role"])
+        token, _, exp = create_access_token(row["id"], row["org_id"], row["email"], row["role"], session_version=int(row["session_version"] if "session_version" in row.keys() and row["session_version"] is not None else 1))
         conn.execute("INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, 'client', 'SUCCESS', ?)", (row["org_id"], row["email"], utc_now()))
         write_audit(conn, row["org_id"], row["email"], "USER_LOGIN", "Session started")
         conn.commit()
@@ -1390,25 +1396,52 @@ def confirm_2fa(payload: Verify2FARequest, user: dict = Depends(get_current_user
         conn.close()
 
 
+RESET_LIMITER = SlidingWindowRateLimiter(max_requests=5, window_seconds=300)
+INVITE_LIMITER = SlidingWindowRateLimiter(max_requests=20, window_seconds=300)
+AI_CHAT_LIMITER = SlidingWindowRateLimiter(max_requests=30, window_seconds=60)
+
+
 @app.post("/api/auth/password-reset/request")
-def request_password_reset(payload: PasswordResetReq):
+def request_password_reset(payload: PasswordResetReq, request: Request):
     import hashlib, time
     email = payload.email.strip().lower()
+    is_prod = os.environ.get("NEXORA_ENV", "development").strip().lower() == "production"
+    client_ip = request.client.host if request.client else "local"
+    if not RESET_LIMITER.allow(f"pwreset:{client_ip}:{hashlib.sha256(email.encode()).hexdigest()[:16]}"):
+        raise HTTPException(status_code=429, detail="Too many password reset requests. Please wait a few minutes and try again.")
     conn = get_conn()
     try:
         row = conn.execute("SELECT id, org_id FROM users WHERE email = ?", (email,)).fetchone()
-        # Never leak whether email exists; return token only in local dev/test when PRAVYA_DEV_EXPOSE_RESET=1
         dev_token = None
         if row:
-            raw_tok = secrets.token_urlsafe(24)
+            raw_tok = secrets.token_urlsafe(32)
             tok_hash = hashlib.sha256(raw_tok.encode()).hexdigest()
-            conn.execute("DELETE FROM password_reset_tokens WHERE token_hash = ?", (tok_hash,))
-            conn.execute("INSERT INTO password_reset_tokens (token_hash, user_id, exp) VALUES (?, ?, ?)", (tok_hash, row["id"], int(time.time()) + 900))
-            write_audit(conn, row["org_id"], email, "PASSWORD_RESET_REQUESTED", "15-min reset token issued")
-            conn.commit()
-            if os.environ.get("PRAVYA_DEV_EXPOSE_RESET") == "1":
-                dev_token = raw_tok
-        res = {"status": "If that account exists, a password recovery link has been issued."}
+            conn.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (row["id"],))
+            conn.execute(
+                "INSERT INTO password_reset_tokens (token_hash, user_id, exp) VALUES (?, ?, ?)",
+                (tok_hash, row["id"], int(time.time()) + 900),
+            )
+            if email_service.is_email_configured():
+                try:
+                    sent = email_service.send_password_reset_email(email, raw_tok, expires_minutes=15)
+                    conn.execute(
+                        "INSERT INTO email_delivery_logs (org_id, email_type, recipient_hash, provider, provider_message_id, status, created_at) VALUES (?, 'password_reset', ?, 'resend', ?, 'sent', ?)",
+                        (row["org_id"], auth_providers.hash_identifier(email, "email"), sent["message_id"], utc_now()),
+                    )
+                    write_audit(conn, row["org_id"], email, "PASSWORD_RESET_REQUESTED", "15-min reset link sent via Resend")
+                    conn.commit()
+                except Exception:
+                    conn.rollback()
+                    # Never leak whether email exists; fail safely without leaving orphan token
+            else:
+                write_audit(conn, row["org_id"], email, "PASSWORD_RESET_REQUESTED", "15-min reset token issued (email provider not configured)")
+                conn.commit()
+                if not is_prod and os.environ.get("PRAVYA_DEV_EXPOSE_RESET") == "1":
+                    dev_token = raw_tok
+        res: dict[str, Any] = {
+            "status": "If that account exists, a password recovery link has been issued.",
+            "email_delivery_configured": email_service.is_email_configured(),
+        }
         if dev_token:
             res["dev_reset_token"] = dev_token
         return res
@@ -1417,18 +1450,26 @@ def request_password_reset(payload: PasswordResetReq):
 
 
 @app.post("/api/auth/password-reset/confirm")
-def confirm_password_reset(payload: PasswordResetConfirm):
+def confirm_password_reset(payload: PasswordResetConfirm, request: Request):
     import hashlib, time
-    tok_hash = hashlib.sha256(payload.reset_token.encode()).hexdigest()
+    tok_hash = hashlib.sha256(payload.reset_token.strip().encode()).hexdigest()
     conn = get_conn()
     try:
         row = conn.execute("SELECT user_id, exp FROM password_reset_tokens WHERE token_hash = ?", (tok_hash,)).fetchone()
         if not row or int(row["exp"]) < int(time.time()):
             raise HTTPException(status_code=400, detail="Invalid or expired reset token")
-        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(payload.new_password), row["user_id"]))
-        conn.execute("DELETE FROM password_reset_tokens WHERE token_hash = ?", (tok_hash,))
+        u_row = conn.execute("SELECT id, org_id, email FROM users WHERE id = ?", (row["user_id"],)).fetchone()
+        conn.execute(
+            "UPDATE users SET password_hash = ?, session_version = COALESCE(session_version, 1) + 1 WHERE id = ?",
+            (hash_password(payload.new_password), row["user_id"]),
+        )
+        conn.execute("DELETE FROM password_reset_tokens WHERE user_id = ?", (row["user_id"],))
+        if u_row:
+            write_audit(conn, u_row["org_id"], u_row["email"], "PASSWORD_RESET_COMPLETED", "Password updated and prior sessions invalidated")
         conn.commit()
-        return {"status": "password_updated"}
+        resp = JSONResponse(content={"status": "password_updated", "sessions_revoked": True})
+        _clear_session_cookie(resp, request)
+        return resp
     finally:
         conn.close()
 
@@ -1461,6 +1502,8 @@ class BrandUpdateReq(BaseModel):
 
 class AgentChatReq(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
+    confirm_action: bool = Field(default=False)
+    require_confirmation: bool = Field(default=False)
 
 
 class RecoveryVerifyReq(BaseModel):
@@ -1566,6 +1609,8 @@ def list_ai_agents(user: dict[str, Any] = Depends(get_current_user)):
 def chat_with_agent(agent_id: str, payload: AgentChatReq, user: dict[str, Any] = Depends(get_current_user)):
     if agent_id not in ai_agents.AGENTS_CATALOG:
         raise HTTPException(status_code=404, detail="Unknown AI agent.")
+    if not AI_CHAT_LIMITER.allow(f"aichat:{user['org_id']}:{user['id']}"):
+        raise HTTPException(status_code=429, detail="Too many AI requests. Please wait a minute before trying again.")
     spec = ai_agents.AGENTS_CATALOG[agent_id]
     if not security.has_permission(user["role"], spec["required_permission"]):
         raise HTTPException(status_code=403, detail=f"Your role '{user['role']}' does not have permission for {spec['name']}.")
@@ -1578,7 +1623,11 @@ def chat_with_agent(agent_id: str, payload: AgentChatReq, user: dict[str, Any] =
             "INSERT INTO ai_conversations (org_id, user_id, agent_id, role, message, metadata_json, created_at) VALUES (?, ?, ?, 'user', ?, '{}', ?)",
             (user["org_id"], user["id"], agent_id, clean_msg, now),
         )
-        result = ai_agents.run_agent(conn, user["org_id"], user, agent_id, clean_msg, can_write, database.utc_now)
+        result = ai_agents.run_agent(
+            conn, user["org_id"], user, agent_id, clean_msg, can_write, database.utc_now,
+            confirm_action=payload.confirm_action,
+            require_confirmation=payload.require_confirmation,
+        )
         conn.execute(
             "INSERT INTO ai_conversations (org_id, user_id, agent_id, role, message, metadata_json, created_at) VALUES (?, ?, ?, 'assistant', ?, ?, ?)",
             (user["org_id"], user["id"], agent_id, result["reply"], json.dumps({"actions": result["actions_taken"]}), database.utc_now()),
@@ -1883,7 +1932,7 @@ def _serve_frontend_html() -> Response:
 for _pub_route in [
     "/about", "/products", "/ai-solutions", "/solutions", "/features",
     "/pricing", "/industries", "/contact", "/help", "/privacy", "/terms",
-    "/login", "/register", "/forgot-password", "/verify-email", "/2fa", "/accept-invite"
+    "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/2fa", "/accept-invite"
 ]:
     app.add_api_route(_pub_route, _serve_frontend_html, methods=["GET"], include_in_schema=False)
 
@@ -2019,7 +2068,7 @@ def login_v6(payload: LoginV6Req, request: Request):
             ch_token, _, _ = security.create_access_token(user["id"], user["org_id"], email, "2fa_pending")
             return {"requires_2fa": True, "challenge_token": ch_token, "message": "Enter your 6-digit authenticator code or a one-time recovery code."}
         max_age = 86400 * 14 if payload.remember_me else 7200
-        token, _, _ = security.create_access_token(user["id"], user["org_id"], email, user["role"], ttl_seconds=max_age)
+        token, _, _ = security.create_access_token(user["id"], user["org_id"], email, user["role"], ttl_seconds=max_age, session_version=int(user["session_version"] if "session_version" in user.keys() and user["session_version"] is not None else 1))
         resp = JSONResponse(content={
             "requires_2fa": False,
             "access_token": token,
@@ -2053,7 +2102,7 @@ def login_v6_2fa(payload: Login2FAVerifyReq, request: Request):
         else:
             if not user["totp_secret"] or not security.verify_totp(user["totp_secret"], payload.code):
                 raise HTTPException(status_code=400, detail="Invalid 6-digit TOTP code.")
-        token, _, _ = security.create_access_token(user["id"], user["org_id"], user["email"], user["role"])
+        token, _, _ = security.create_access_token(user["id"], user["org_id"], user["email"], user["role"], session_version=int(user["session_version"] if "session_version" in user.keys() and user["session_version"] is not None else 1))
         resp = JSONResponse(content={"access_token": token, "token_type": "bearer", "verified_2fa": True})
         _set_session_cookie(resp, token, request, max_age=7200)
         return resp
@@ -2109,7 +2158,7 @@ def switch_active_org(org_id: int, request: Request, user: dict[str, Any] = Depe
         conn.commit()
     finally:
         conn.close()
-    token, _, _ = security.create_access_token(user["id"], org_id, user["email"], mem["role"])
+    token, _, _ = security.create_access_token(user["id"], org_id, user["email"], mem["role"], session_version=int(user.get("session_version") or 1))
     resp = JSONResponse(content={"status": "switched", "active_org_id": org_id, "role": mem["role"], "access_token": token})
     _set_session_cookie(resp, token, request, max_age=7200)
     return resp
@@ -2472,22 +2521,83 @@ def unlink_auth_method(method_id: int, user: dict[str, Any] = Depends(get_curren
         conn.close()
 
 
+OTP_COOLDOWN_LIMITER = security.SlidingWindowRateLimiter(max_requests=1, window_seconds=60)
+
+
+def _optional_current_user_id(request: Request) -> int | None:
+    tok = request.cookies.get("nexora_session", "").strip()
+    if not tok:
+        return None
+    pl = security.decode_access_token(tok)
+    if not pl:
+        return None
+    try:
+        return int(pl["sub"])
+    except Exception:
+        return None
+
+
+def _verify_phone_code_internal(conn, e164: str, p_hash: str, code: str) -> None:
+    """Verify OTP either via Twilio Verify v2 (when configured) or local hashed dev challenge."""
+    if auth_providers.is_twilio_verify_configured():
+        try:
+            approved = auth_providers.check_twilio_verify_otp(e164, code)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+        if not approved:
+            raise HTTPException(status_code=400, detail="Verification code is incorrect or expired.")
+        return
+
+    is_prod = os.environ.get("NEXORA_ENV", "development").strip().lower() == "production"
+    if is_prod:
+        raise HTTPException(status_code=503, detail="Phone sign-in is not configured yet.")
+    c_hash = auth_providers.hash_identifier(code.strip(), "otp")
+    row = conn.execute(
+        "SELECT * FROM phone_otp_challenges WHERE phone_hash = ? AND used = 0 ORDER BY id DESC LIMIT 1",
+        (p_hash,),
+    ).fetchone()
+    if not row or auth_providers.is_expired(row["expires_at"]) or int(row["attempts"]) >= 5:
+        raise HTTPException(status_code=400, detail="Verification code is invalid or expired. Please request a new code.")
+    if not hmac.compare_digest(row["code_hash"], c_hash):
+        conn.execute("UPDATE phone_otp_challenges SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
+        conn.commit()
+        raise HTTPException(status_code=400, detail="Verification code is incorrect.")
+    conn.execute("UPDATE phone_otp_challenges SET used = 1 WHERE id = ?", (row["id"],))
+
+
 @app.post("/api/auth/phone/request-otp")
 def request_phone_otp(payload: PhoneOTPRequest, request: Request):
-    avail = auth_providers.get_auth_provider_availability()["phone_otp"]["available"]
-    is_dev = os.environ.get("NEXORA_ENV", "development").lower() != "production"
-    if not avail and not is_dev:
-        raise HTTPException(status_code=503, detail="Phone sign-in is not configured yet. Configure SMS_PROVIDER and SMS_API_KEY in deployment secrets.")
+    twilio_ready = auth_providers.is_twilio_verify_configured()
+    is_dev = os.environ.get("NEXORA_ENV", "development").strip().lower() != "production"
+    if not twilio_ready and not is_dev:
+        raise HTTPException(
+            status_code=503,
+            detail="Phone sign-in is not configured yet. Configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_VERIFY_SERVICE_SID in deployment secrets.",
+        )
     try:
         e164 = auth_providers.normalize_phone_e164(payload.phone)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    rate_key = f"otp:{request.client.host if request.client else 'local'}:{auth_providers.hash_identifier(e164, 'phone')}"
+    p_hash = auth_providers.hash_identifier(e164, "phone")
+    rate_key = f"otp:{request.client.host if request.client else 'local'}:{p_hash}"
     if not OTP_LIMITER.allow(rate_key):
         raise HTTPException(status_code=429, detail="Too many code requests. Please wait 5 minutes before trying again.")
+    if twilio_ready and not OTP_COOLDOWN_LIMITER.allow(f"cooldown:{p_hash}"):
+        raise HTTPException(status_code=429, detail="Please wait 60 seconds before requesting another verification code.")
 
+    if twilio_ready:
+        try:
+            auth_providers.send_twilio_verify_otp(e164)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+        return {
+            "status": "accepted",
+            "provider": "twilio_verify",
+            "message": "If this phone number is eligible, a 6-digit verification code has been sent via SMS.",
+        }
+
+    # Local dev/test fallback only (never active in production)
     code = auth_providers.generate_numeric_otp(6)
-    p_hash = auth_providers.hash_identifier(e164, "phone")
     c_hash = auth_providers.hash_identifier(code, "otp")
     conn = database.get_conn()
     try:
@@ -2498,11 +2608,11 @@ def request_phone_otp(payload: PhoneOTPRequest, request: Request):
         conn.commit()
     finally:
         conn.close()
-    # Non-enumerating response: never reveals whether phone number has an account
     return {
         "status": "accepted",
+        "provider": "dev_local",
         "message": "If this phone number is eligible, a 6-digit verification code has been sent. It expires in 5 minutes.",
-        "dev_code_preview": code if (is_dev and not avail) else None,
+        "dev_code_preview": code,
     }
 
 
@@ -2514,20 +2624,9 @@ def verify_phone_otp(payload: PhoneOTPVerify, user: dict[str, Any] = Depends(get
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     p_hash = auth_providers.hash_identifier(e164, "phone")
-    c_hash = auth_providers.hash_identifier(payload.code.strip(), "otp")
     conn = database.get_conn()
     try:
-        row = conn.execute(
-            "SELECT * FROM phone_otp_challenges WHERE phone_hash = ? AND used = 0 ORDER BY id DESC LIMIT 1",
-            (p_hash,),
-        ).fetchone()
-        if not row or auth_providers.is_expired(row["expires_at"]) or int(row["attempts"]) >= 5:
-            raise HTTPException(status_code=400, detail="Verification code is invalid or expired. Please request a new code.")
-        if not hmac.compare_digest(row["code_hash"], c_hash):
-            conn.execute("UPDATE phone_otp_challenges SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
-            conn.commit()
-            raise HTTPException(status_code=400, detail="Verification code is incorrect.")
-        conn.execute("UPDATE phone_otp_challenges SET used = 1 WHERE id = ?", (row["id"],))
+        _verify_phone_code_internal(conn, e164, p_hash, payload.code)
         conn.execute(
             """INSERT OR IGNORE INTO user_auth_methods (user_id, method_type, identifier_masked, provider_subject_hash, verified, created_at)
                VALUES (?, 'phone_otp', ?, ?, 1, ?)""",
@@ -2543,24 +2642,250 @@ def verify_phone_otp(payload: PhoneOTPVerify, user: dict[str, Any] = Depends(get
         conn.close()
 
 
+@app.post("/api/auth/phone/login")
+def login_with_phone_otp(payload: PhoneOTPVerify, request: Request):
+    """Sign in using a verified phone number already linked to an existing NEXORA account."""
+    try:
+        e164 = auth_providers.normalize_phone_e164(payload.phone)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    p_hash = auth_providers.hash_identifier(e164, "phone")
+    conn = database.get_conn()
+    try:
+        _verify_phone_code_internal(conn, e164, p_hash, payload.code)
+        method = conn.execute(
+            "SELECT user_id FROM user_auth_methods WHERE method_type = 'phone_otp' AND provider_subject_hash = ? AND verified = 1",
+            (p_hash,),
+        ).fetchone()
+        if not method:
+            raise HTTPException(status_code=404, detail="No account is linked to this phone number. Sign in with email first to link your phone.")
+        u = conn.execute(
+            """SELECT u.id, u.org_id, u.full_name, u.email, u.role, u.is_active, u.session_version, o.name AS org_name
+               FROM users u JOIN organisations o ON o.id = u.org_id WHERE u.id = ?""",
+            (method["user_id"],),
+        ).fetchone()
+        if not u or not u["is_active"]:
+            raise HTTPException(status_code=403, detail="Account is disabled or unavailable.")
+        conn.execute(
+            "INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, ?, 'PHONE_OTP_SUCCESS', ?)",
+            (u["org_id"], u["email"], request.client.host if request.client else "unknown", database.utc_now()),
+        )
+        conn.commit()
+        sv = int(u["session_version"]) if u["session_version"] is not None else 1
+        token, _, _ = security.create_access_token(u["id"], u["org_id"], u["email"], u["role"], session_version=sv)
+        resp = JSONResponse(content={
+            "status": "signed_in",
+            "user": {"id": u["id"], "org_id": u["org_id"], "org_name": u["org_name"], "full_name": u["full_name"], "email": u["email"], "role": u["role"]},
+        })
+        _set_session_cookie(resp, token, request, max_age=7200)
+        return resp
+    finally:
+        conn.close()
+
+
 @app.get("/api/auth/oauth/{provider}/start")
-def oauth_start(provider: str):
+def oauth_start(provider: str, request: Request, redirect: int = 0):
     if provider not in ("google", "facebook"):
         raise HTTPException(status_code=404, detail="Unsupported OAuth provider.")
     avail = auth_providers.get_auth_provider_availability()[f"{provider}_oauth"]
     if not avail["available"]:
         raise HTTPException(status_code=503, detail=f"{avail['label']} is not configured yet. {avail['setup_needed']}")
-    state = secrets.token_urlsafe(24)
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(24) if provider == "google" else ""
+    code_verifier = ""
+    if provider == "google":
+        code_verifier, code_challenge = auth_providers.generate_pkce_pair()
+        redirect_uri = auth_providers.get_google_redirect_uri()
+        auth_url = auth_providers.build_google_authorize_url(state, nonce, code_challenge)
+    else:
+        redirect_uri = auth_providers.get_facebook_redirect_uri()
+        auth_url = auth_providers.build_facebook_authorize_url(state)
+
+    linked_user_id = _optional_current_user_id(request)
     conn = database.get_conn()
     try:
         conn.execute(
-            "INSERT INTO oauth_states (state_token, provider, expires_at, created_at) VALUES (?, ?, ?, ?)",
-            (state, provider, auth_providers.otp_expiry_iso(10), database.utc_now()),
+            """INSERT INTO oauth_states (state_token, provider, user_id, redirect_to, expires_at, created_at, code_verifier, nonce, redirect_uri)
+               VALUES (?, ?, ?, '/app/dashboard', ?, ?, ?, ?, ?)""",
+            (state, provider, linked_user_id, auth_providers.otp_expiry_iso(10), database.utc_now(), code_verifier, nonce, redirect_uri),
         )
         conn.commit()
     finally:
         conn.close()
-    return {"provider": provider, "state": state, "status": "state_issued"}
+    if redirect == 1:
+        return RedirectResponse(url=auth_url, status_code=302)
+    return {
+        "provider": provider,
+        "state": state,
+        "authorization_url": auth_url,
+        "callback_url": redirect_uri,
+        "status": "state_issued",
+    }
+
+
+@app.get("/api/auth/oauth/{provider}/callback")
+def oauth_callback(
+    provider: str,
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    format: str = "",
+):
+    if provider not in ("google", "facebook"):
+        raise HTTPException(status_code=404, detail="Unsupported OAuth provider.")
+    if error:
+        if format == "json":
+            raise HTTPException(status_code=400, detail=f"Sign-in cancelled or denied by {provider}.")
+        return RedirectResponse(url=f"/login?oauth_error={provider}_denied", status_code=302)
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="Missing OAuth code or state parameter.")
+
+    conn = database.get_conn()
+    try:
+        st_row = conn.execute(
+            "SELECT * FROM oauth_states WHERE state_token = ? AND provider = ?",
+            (state, provider),
+        ).fetchone()
+        if not st_row:
+            raise HTTPException(status_code=400, detail="Invalid or already-used OAuth state.")
+        # Consume state immediately (single-use)
+        conn.execute("DELETE FROM oauth_states WHERE state_token = ?", (state,))
+        conn.commit()
+        if auth_providers.is_expired(st_row["expires_at"]):
+            raise HTTPException(status_code=400, detail="OAuth sign-in session expired. Please try again.")
+
+        redirect_uri = st_row["redirect_uri"] or (
+            auth_providers.get_google_redirect_uri() if provider == "google" else auth_providers.get_facebook_redirect_uri()
+        )
+        linked_user_id = st_row["user_id"]
+
+        if provider == "google":
+            try:
+                tok_resp = auth_providers.exchange_google_code(code, st_row["code_verifier"] or "", redirect_uri)
+                claims = auth_providers.verify_google_id_token(tok_resp["id_token"], st_row["nonce"] or "")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            method_type = "google_oauth"
+            subject_hash = auth_providers.hash_identifier(claims["sub"], "google_sub")
+            email = claims["email"]
+            full_name = claims["name"]
+            email_verified = bool(claims["email_verified"])
+            masked_id = email
+        else:
+            try:
+                fb = auth_providers.exchange_and_verify_facebook_code(code, redirect_uri)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            method_type = "facebook_oauth"
+            subject_hash = auth_providers.hash_identifier(fb["fb_user_id"], "facebook_sub")
+            email = fb["email"]
+            full_name = fb["name"]
+            email_verified = False  # Never assume Facebook email is verified for silent account merging
+            masked_id = email or f"fb:{fb['fb_user_id'][-4:]}"
+
+        now = database.utc_now()
+        user_row = None
+
+        # 1. Explicit authenticated link flow
+        if linked_user_id:
+            existing_link = conn.execute(
+                "SELECT user_id FROM user_auth_methods WHERE method_type = ? AND provider_subject_hash = ?",
+                (method_type, subject_hash),
+            ).fetchone()
+            if existing_link and int(existing_link["user_id"]) != int(linked_user_id):
+                raise HTTPException(status_code=409, detail=f"This {provider.title()} account is already linked to another NEXORA user.")
+            conn.execute(
+                """INSERT OR IGNORE INTO user_auth_methods (user_id, method_type, identifier_masked, provider_subject_hash, verified, created_at)
+                   VALUES (?, ?, ?, ?, 1, ?)""",
+                (linked_user_id, method_type, masked_id, subject_hash, now),
+            )
+            user_row = conn.execute("SELECT * FROM users WHERE id = ?", (linked_user_id,)).fetchone()
+            if user_row:
+                write_audit(conn, user_row["org_id"], user_row["email"], "OAUTH_ACCOUNT_LINKED", f"Linked {provider} sign-in")
+            conn.commit()
+        else:
+            # 2. Returning user matched by verified provider subject ID
+            existing_link = conn.execute(
+                "SELECT user_id FROM user_auth_methods WHERE method_type = ? AND provider_subject_hash = ?",
+                (method_type, subject_hash),
+            ).fetchone()
+            if existing_link:
+                user_row = conn.execute("SELECT * FROM users WHERE id = ?", (existing_link["user_id"],)).fetchone()
+            else:
+                # 3. Check if email already belongs to an existing NEXORA account
+                existing_by_email = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone() if email else None
+                if existing_by_email:
+                    if not email_verified:
+                        # Safe linking rule: NEVER silently merge on unverified email
+                        if format == "json":
+                            raise HTTPException(
+                                status_code=409,
+                                detail="An account with this email already exists. Sign in with your existing method first, then link this provider from Security settings.",
+                            )
+                        return RedirectResponse(url="/login?oauth_error=link_required", status_code=302)
+                    conn.execute(
+                        """INSERT OR IGNORE INTO user_auth_methods (user_id, method_type, identifier_masked, provider_subject_hash, verified, created_at)
+                           VALUES (?, ?, ?, ?, 1, ?)""",
+                        (existing_by_email["id"], method_type, masked_id, subject_hash, now),
+                    )
+                    user_row = existing_by_email
+                    write_audit(conn, user_row["org_id"], user_row["email"], "OAUTH_VERIFIED_LINK", f"Safely linked verified {provider} identity")
+                    conn.commit()
+                else:
+                    # 4. Brand-new user via OAuth
+                    if provider == "google" and not email_verified:
+                        raise HTTPException(status_code=400, detail="Your Google account email must be verified before creating a workspace.")
+                    effective_email = email or f"fb_{subject_hash[:12]}@users.nexora.local"
+                    org_name = f"{full_name}'s Workspace"
+                    slug_base = re.sub(r"[^a-z0-9]+", "-", org_name.lower()).strip("-") or "workspace"
+                    org_slug = f"{slug_base[:36]}-{secrets.token_hex(3)}"
+                    o_cur = conn.execute(
+                        "INSERT INTO organisations (name, slug, currency, timezone, theme, plan, status, industry, created_at) VALUES (?, ?, 'INR', 'Asia/Kolkata', 'dark', 'starter', 'active', 'Technology', ?)",
+                        (sanitize_text(org_name), org_slug, now),
+                    )
+                    org_id = o_cur.lastrowid
+                    random_pw_hash = security.hash_password(secrets.token_urlsafe(32))
+                    u_cur = conn.execute(
+                        "INSERT INTO users (org_id, full_name, email, password_hash, role, department, is_active, totp_enabled, email_verified, created_at) VALUES (?, ?, ?, ?, 'owner', 'Executive', 1, 0, ?, ?)",
+                        (org_id, sanitize_text(full_name), effective_email, random_pw_hash, 1 if email_verified else 0, now),
+                    )
+                    new_uid = u_cur.lastrowid
+                    conn.execute(
+                        "INSERT OR IGNORE INTO org_memberships (user_id, org_id, role, created_at) VALUES (?, ?, 'owner', ?)",
+                        (new_uid, org_id, now),
+                    )
+                    conn.execute(
+                        """INSERT OR IGNORE INTO user_auth_methods (user_id, method_type, identifier_masked, provider_subject_hash, verified, created_at)
+                           VALUES (?, ?, ?, ?, 1, ?)""",
+                        (new_uid, method_type, masked_id, subject_hash, now),
+                    )
+                    write_audit(conn, org_id, effective_email, "OAUTH_WORKSPACE_CREATED", f"Created workspace via {provider}")
+                    conn.commit()
+                    user_row = conn.execute("SELECT * FROM users WHERE id = ?", (new_uid,)).fetchone()
+
+        if not user_row or not user_row["is_active"]:
+            raise HTTPException(status_code=403, detail="Account is disabled or unavailable.")
+
+        conn.execute(
+            "INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_row["org_id"], user_row["email"], request.client.host if request.client else "unknown", f"OAUTH_{provider.upper()}_SUCCESS", now),
+        )
+        conn.commit()
+        sv = int(user_row["session_version"]) if "session_version" in user_row.keys() and user_row["session_version"] is not None else 1
+        token, _, _ = security.create_access_token(user_row["id"], user_row["org_id"], user_row["email"], user_row["role"], session_version=sv)
+        if format == "json" or "application/json" in (request.headers.get("accept") or "").lower():
+            resp = JSONResponse(content={
+                "status": "signed_in",
+                "provider": provider,
+                "user": {"id": user_row["id"], "org_id": user_row["org_id"], "full_name": user_row["full_name"], "email": user_row["email"], "role": user_row["role"]},
+            })
+        else:
+            resp = RedirectResponse(url="/app/dashboard", status_code=302)
+        _set_session_cookie(resp, token, request, max_age=7200)
+        return resp
+    finally:
+        conn.close()
 
 
 @app.get("/api/ai/agents/search")
@@ -2569,16 +2894,21 @@ def search_ai_agents(
     category: str = "",
     status: str = "",
     capability: str = "",
+    record_type: str = "",
+    date_from: str = "",
+    date_to: str = "",
     user: dict[str, Any] = Depends(get_current_user),
 ):
     term = q.strip().lower()
     cat = category.strip().lower()
     st = status.strip().lower()
     cap = capability.strip().lower()
+    rtype = record_type.strip().lower()
     matched = []
     for a in ai_agents.AGENTS_CATALOG.values():
         allowed = security.has_permission(user["role"], a["required_permission"])
         caps = a.get("capabilities", [])
+        rtypes = [r.lower() for r in a.get("record_types", [])]
         if term:
             hay = " ".join([a["name"], a["role"], a.get("category", ""), " ".join(caps)]).lower()
             if term not in hay:
@@ -2589,11 +2919,51 @@ def search_ai_agents(
             continue
         if cap and cap not in [c.lower() for c in caps]:
             continue
+        if rtype and rtype not in rtypes:
+            continue
         matched.append({**a, "accessible_for_user": allowed})
+
+    # Optional RBAC-scoped workspace record matches when searching with q/record_type/date filters
+    workspace_matches: list[dict[str, Any]] = []
+    if term or rtype or date_from or date_to:
+        conn = database.get_conn()
+        try:
+            def _date_ok(ts: str) -> bool:
+                d = (ts or "")[:10]
+                if date_from and d and d < date_from[:10]:
+                    return False
+                if date_to and d and d > date_to[:10]:
+                    return False
+                return True
+
+            if (not rtype or rtype == "leads") and security.has_permission(user["role"], "leads:read"):
+                for r in conn.execute("SELECT id, name, company, status, created_at FROM leads WHERE org_id = ? ORDER BY id DESC LIMIT 20", (user["org_id"],)).fetchall():
+                    if _date_ok(r["created_at"]) and (not term or term in f"{r['name']} {r['company']} {r['status']}".lower()):
+                        workspace_matches.append({"record_type": "leads", "id": r["id"], "title": r["name"], "status": r["status"], "created_at": r["created_at"]})
+            if (not rtype or rtype == "projects") and security.has_permission(user["role"], "projects:read"):
+                for r in conn.execute("SELECT id, name, status, created_at FROM projects WHERE org_id = ? ORDER BY id DESC LIMIT 20", (user["org_id"],)).fetchall():
+                    if _date_ok(r["created_at"]) and (not term or term in f"{r['name']} {r['status']}".lower()):
+                        workspace_matches.append({"record_type": "projects", "id": r["id"], "title": r["name"], "status": r["status"], "created_at": r["created_at"]})
+            if (not rtype or rtype == "invoices") and security.has_permission(user["role"], "finance:read"):
+                for r in conn.execute("SELECT id, invoice_number, status, amount, created_at FROM invoices WHERE org_id = ? ORDER BY id DESC LIMIT 20", (user["org_id"],)).fetchall():
+                    if _date_ok(r["created_at"]) and (not term or term in f"{r['invoice_number']} {r['status']}".lower()):
+                        workspace_matches.append({"record_type": "invoices", "id": r["id"], "title": r["invoice_number"], "status": r["status"], "created_at": r["created_at"]})
+            if (not rtype or rtype == "support_tickets") and security.has_permission(user["role"], "support:read"):
+                for r in conn.execute("SELECT id, subject, status, created_at FROM support_tickets WHERE org_id = ? ORDER BY id DESC LIMIT 20", (user["org_id"],)).fetchall():
+                    if _date_ok(r["created_at"]) and (not term or term in f"{r['subject']} {r['status']}".lower()):
+                        workspace_matches.append({"record_type": "support_tickets", "id": r["id"], "title": r["subject"], "status": r["status"], "created_at": r["created_at"]})
+        finally:
+            conn.close()
+
     return {
         "agents": matched,
         "total": len(matched),
-        "filters_applied": {"q": q, "category": category, "status": status, "capability": capability},
+        "workspace_matches": workspace_matches[:25],
+        "filters_applied": {
+            "q": q, "category": category, "status": status,
+            "capability": capability, "record_type": record_type,
+            "date_from": date_from, "date_to": date_to,
+        },
         "provider": ai_agents.get_ai_provider_status(),
     }
 
@@ -2805,14 +3175,22 @@ def list_team_invitations(user: dict = Depends(require_perm("team:read"))):
             else:
                 item["status"] = "pending"
             out.append(item)
-        return {"invitations": out, "email_delivery_configured": bool(os.environ.get("SMTP_HOST") or os.environ.get("EMAIL_PROVIDER"))}
+        return {
+            "invitations": out,
+            "email_delivery_configured": email_service.is_email_configured(),
+            "email_provider": email_service.get_email_provider_status(),
+        }
     finally:
         conn.close()
 
 
 @app.post("/api/team/invitations", status_code=201)
 def create_team_invitation(payload: TeamInvitationCreateReq, user: dict = Depends(require_perm("team:write"))):
-    """Create an expiring, hashed one-time team invitation. Never creates or returns a temporary password or raw token."""
+    """Create an expiring, hashed one-time team invitation and send via Resend when configured.
+    Never creates or returns a temporary password or raw token. Rolls back if Resend rejects delivery.
+    """
+    if not INVITE_LIMITER.allow(f"invite:{user['org_id']}:{user['id']}"):
+        raise HTTPException(status_code=429, detail="Too many invitations sent recently. Please wait a few minutes.")
     email = payload.email.strip().lower()
     conn = get_conn()
     try:
@@ -2829,40 +3207,108 @@ def create_team_invitation(payload: TeamInvitationCreateReq, user: dict = Depend
         raw_token = secrets.token_urlsafe(32)
         tok_hash = security.hash_token(raw_token)
         expires_at = (now_dt + datetime.timedelta(hours=48)).isoformat()
+        clean_name = sanitize_text(payload.full_name)
+        clean_dept = sanitize_text(payload.department)
         cur = conn.execute(
             """INSERT INTO team_invitations
                (org_id, email, full_name, role, department, token_hash, invited_by, expires_at, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                user["org_id"],
-                email,
-                sanitize_text(payload.full_name),
-                payload.role,
-                sanitize_text(payload.department),
-                tok_hash,
-                user["email"],
-                expires_at,
-                now_iso,
-            ),
+            (user["org_id"], email, clean_name, payload.role, clean_dept, tok_hash, user["email"], expires_at, now_iso),
         )
-        write_audit(conn, user["org_id"], user["email"], "TEAM_INVITATION_CREATED", f"Invited {email} as {payload.role} (expires {expires_at[:10]})")
+        invite_id = cur.lastrowid
+        email_configured = email_service.is_email_configured()
+        email_sent = False
+        if email_configured:
+            try:
+                sent = email_service.send_team_invitation_email(
+                    to_email=email,
+                    invitee_name=clean_name,
+                    org_name=user.get("org_name") or "NEXORA OS",
+                    role=payload.role,
+                    invited_by=user["email"],
+                    raw_token=raw_token,
+                    expires_hours=48,
+                )
+                email_sent = True
+                conn.execute(
+                    "INSERT INTO email_delivery_logs (org_id, email_type, recipient_hash, provider, provider_message_id, status, created_at) VALUES (?, 'team_invitation', ?, 'resend', ?, 'sent', ?)",
+                    (user["org_id"], auth_providers.hash_identifier(email, "email"), sent["message_id"], now_iso),
+                )
+                write_audit(conn, user["org_id"], user["email"], "TEAM_INVITATION_SENT", f"Sent invite email to {email} as {payload.role}")
+            except RuntimeError as exc:
+                conn.rollback()
+                raise HTTPException(status_code=502, detail=f"Invitation was not saved because email delivery failed: {exc}")
+        else:
+            write_audit(conn, user["org_id"], user["email"], "TEAM_INVITATION_CREATED", f"Invited {email} as {payload.role} (email provider not configured)")
         conn.commit()
-        email_configured = bool(os.environ.get("SMTP_HOST") or os.environ.get("EMAIL_PROVIDER"))
         return {
-            "id": cur.lastrowid,
+            "id": invite_id,
             "email": email,
-            "full_name": sanitize_text(payload.full_name),
+            "full_name": clean_name,
             "role": payload.role,
-            "department": sanitize_text(payload.department),
+            "department": clean_dept,
             "status": "pending",
             "expires_at": expires_at,
             "email_delivery_configured": email_configured,
+            "email_sent": email_sent,
             "message": (
-                "Invitation created and queued for secure email delivery."
-                if email_configured
-                else "Invitation created securely (expires in 48 hours). Configure SMTP_HOST or EMAIL_PROVIDER in server secrets to deliver invitation emails automatically; tokens are never displayed in the UI."
+                "Invitation email sent via Resend (expires in 48 hours)."
+                if email_sent
+                else "Invitation created securely (expires in 48 hours), but email was NOT sent because RESEND_API_KEY and NEXORA_EMAIL_FROM are not configured in server secrets."
             ),
         }
+    finally:
+        conn.close()
+
+
+@app.post("/api/team/invitations/{invite_id}/resend")
+def resend_team_invitation(invite_id: int, user: dict = Depends(require_perm("team:write"))):
+    """Rotate token and resend a pending invitation via Resend."""
+    if not email_service.is_email_configured():
+        raise HTTPException(status_code=503, detail="Email delivery is not configured. Set RESEND_API_KEY and NEXORA_EMAIL_FROM in Render secrets.")
+    if not INVITE_LIMITER.allow(f"invite_resend:{user['org_id']}:{invite_id}"):
+        raise HTTPException(status_code=429, detail="Too many resend attempts. Please wait a few minutes.")
+    conn = get_conn()
+    try:
+        inv = conn.execute(
+            "SELECT * FROM team_invitations WHERE id = ? AND org_id = ?",
+            (invite_id, user["org_id"]),
+        ).fetchone()
+        if not inv:
+            raise HTTPException(status_code=404, detail="Invitation not found.")
+        if inv["accepted_at"]:
+            raise HTTPException(status_code=400, detail="Invitation has already been accepted.")
+        if inv["revoked_at"]:
+            raise HTTPException(status_code=400, detail="Cannot resend a revoked invitation.")
+        now_dt = datetime.datetime.now(datetime.timezone.utc)
+        now_iso = now_dt.isoformat()
+        raw_token = secrets.token_urlsafe(32)
+        tok_hash = security.hash_token(raw_token)
+        new_expires = (now_dt + datetime.timedelta(hours=48)).isoformat()
+        conn.execute(
+            "UPDATE team_invitations SET token_hash = ?, expires_at = ? WHERE id = ? AND org_id = ?",
+            (tok_hash, new_expires, invite_id, user["org_id"]),
+        )
+        try:
+            sent = email_service.send_team_invitation_email(
+                to_email=inv["email"],
+                invitee_name=inv["full_name"],
+                org_name=user.get("org_name") or "NEXORA OS",
+                role=inv["role"],
+                invited_by=user["email"],
+                raw_token=raw_token,
+                expires_hours=48,
+            )
+            conn.execute(
+                "INSERT INTO email_delivery_logs (org_id, email_type, recipient_hash, provider, provider_message_id, status, created_at) VALUES (?, 'team_invitation_resend', ?, 'resend', ?, 'sent', ?)",
+                (user["org_id"], auth_providers.hash_identifier(inv["email"], "email"), sent["message_id"], now_iso),
+            )
+            write_audit(conn, user["org_id"], user["email"], "TEAM_INVITATION_RESENT", f"Resent invite #{invite_id} to {inv['email']}")
+            conn.commit()
+        except RuntimeError as exc:
+            conn.rollback()
+            raise HTTPException(status_code=502, detail=f"Could not resend invitation email: {exc}")
+        return {"status": "resent", "id": invite_id, "expires_at": new_expires, "email_sent": True}
     finally:
         conn.close()
 

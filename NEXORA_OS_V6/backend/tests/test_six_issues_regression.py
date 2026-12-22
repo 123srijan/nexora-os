@@ -124,7 +124,7 @@ def t04_crm_projects_tasks_finance_support_workflows():
 def t05_signin_providers_and_i18n_completeness():
     p = client.get("/api/auth/providers").json()["providers"]
     assert p["email_password"]["available"] is True
-    assert p["phone_otp"]["available"] is False and "SMS_PROVIDER" in p["phone_otp"]["setup_needed"]
+    assert p["phone_otp"]["available"] is False and "TWILIO_ACCOUNT_SID" in p["phone_otp"]["setup_needed"]
     assert p["google_oauth"]["available"] is False and "GOOGLE_CLIENT_ID" in p["google_oauth"]["setup_needed"]
     assert p["facebook_oauth"]["available"] is False and "FACEBOOK_APP_ID" in p["facebook_oauth"]["setup_needed"]
 

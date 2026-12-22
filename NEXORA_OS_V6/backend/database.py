@@ -469,14 +469,34 @@ def _ensure_v5_columns(conn) -> None:
     """Safely add new v5/v6 columns to existing SQLite or PostgreSQL databases without losing data."""
     if get_db_engine() == "postgresql":
         conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 1")
         conn.execute("ALTER TABLE organisations ADD COLUMN IF NOT EXISTS industry TEXT DEFAULT ''")
         return
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
     if "email_verified" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
+    if "session_version" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1")
     org_cols = {r["name"] for r in conn.execute("PRAGMA table_info(organisations)").fetchall()}
     if "industry" not in org_cols:
         conn.execute("ALTER TABLE organisations ADD COLUMN industry TEXT DEFAULT ''")
+
+
+def _ensure_v6_3_columns(conn) -> None:
+    """Safely add PKCE/nonce columns to oauth_states after migrations run (non-destructive)."""
+    if get_db_engine() == "postgresql":
+        conn.execute("ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS code_verifier TEXT DEFAULT ''")
+        conn.execute("ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS nonce TEXT DEFAULT ''")
+        conn.execute("ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS redirect_uri TEXT DEFAULT ''")
+        return
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(oauth_states)").fetchall()}
+    if cols:
+        if "code_verifier" not in cols:
+            conn.execute("ALTER TABLE oauth_states ADD COLUMN code_verifier TEXT DEFAULT ''")
+        if "nonce" not in cols:
+            conn.execute("ALTER TABLE oauth_states ADD COLUMN nonce TEXT DEFAULT ''")
+        if "redirect_uri" not in cols:
+            conn.execute("ALTER TABLE oauth_states ADD COLUMN redirect_uri TEXT DEFAULT ''")
 
 
 def run_migrations(conn) -> list[str]:
@@ -516,6 +536,7 @@ def init_db() -> None:
         conn.executescript(CORE_SCHEMA_SQL)
         _ensure_v5_columns(conn)
         run_migrations(conn)
+        _ensure_v6_3_columns(conn)
         conn.commit()
     finally:
         conn.close()

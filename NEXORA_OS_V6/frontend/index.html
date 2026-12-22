@@ -688,7 +688,7 @@ function showSurface(id) {
 
 function renderCurrentRoute() {
   const r = STATE.route;
-  if (["/login","/register","/forgot-password","/accept-invite"].includes(r)) {
+  if (["/login","/register","/forgot-password","/reset-password","/accept-invite"].includes(r)) {
     showSurface("auth"); renderAuth(r);
   } else if (r.startsWith("/app")) {
     if (!STATE.authenticated) {
@@ -838,14 +838,28 @@ function renderAuth(route) {
       <button class="btn btn-primary" style="width:100%" onclick="doPasswordResetRequest()">${escHtml(t("auth_recover_btn"))}</button>
       <p style="margin-top:14px;text-align:center"><button class="nav-link" onclick="navigate('/login')">${escHtml(t("back_sign_in"))}</button></p>
     </div>`;
+  } else if (route === "/reset-password") {
+    document.title = "Set New Password — NEXORA OS";
+    const urlTok = new URLSearchParams(window.location.search).get("token") || "";
+    root.innerHTML = `<div class="auth-card">
+      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/login')">${escHtml(t("back_sign_in"))}</button></div>
+      <h1 style="font-size:22px;margin-bottom:4px">Set New Password</h1>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Enter your reset token (auto-filled from your email link) and choose a strong new password. All previous sessions will be signed out.</p>
+      <div id="authAlert" class="alert-box" style="display:${notice ? "block" : "none"}" role="alert">${escHtml(notice)}</div>
+      <div class="field"><label for="rpToken">Reset Token</label><input id="rpToken" type="password" value="${escHtml(urlTok)}" autocomplete="one-time-code" /></div>
+      <div class="field"><label for="rpPass">${escHtml(t("auth_password_min"))}</label><input id="rpPass" type="password" autocomplete="new-password" /></div>
+      <div class="field"><label for="rpPass2">${escHtml(t("auth_confirm_pw"))}</label><input id="rpPass2" type="password" autocomplete="new-password" /></div>
+      <button id="rpSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doPasswordResetConfirm()">Update Password</button>
+    </div>`;
   } else if (route === "/accept-invite") {
     document.title = t("auth_invite_title") + " — NEXORA OS";
+    const invUrlTok = new URLSearchParams(window.location.search).get("token") || "";
     root.innerHTML = `<div class="auth-card">
       <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/login')">${escHtml(t("back_sign_in"))}</button></div>
       <h1 style="font-size:22px;margin-bottom:4px">${escHtml(t("auth_invite_title"))}</h1>
       <p style="font-size:13px;color:var(--muted);margin-bottom:14px">${escHtml(t("auth_invite_sub"))}</p>
       <div id="authAlert" class="alert-box" style="display:${notice ? "block" : "none"}" role="alert">${escHtml(notice)}</div>
-      <div class="field"><label for="invToken">${escHtml(t("auth_invite_token"))}</label><input id="invToken" type="password" autocomplete="one-time-code" /></div>
+      <div class="field"><label for="invToken">${escHtml(t("auth_invite_token"))}</label><input id="invToken" type="password" value="${escHtml(invUrlTok)}" autocomplete="one-time-code" /></div>
       <div class="field"><label for="invPass">${escHtml(t("auth_password_min"))}</label><input id="invPass" type="password" autocomplete="new-password" /></div>
       <div class="field"><label for="invPass2">${escHtml(t("auth_confirm_pw"))}</label><input id="invPass2" type="password" autocomplete="new-password" /></div>
       <button id="invSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doAcceptInvitation()">${escHtml(t("auth_invite_btn"))}</button>
@@ -855,7 +869,13 @@ function renderAuth(route) {
     const provRow = (key, label) => {
       const info = p[key];
       if (info && info.available) {
-        return `<div style="font-size:12px;color:var(--ok);padding:7px 10px;border:1px solid var(--border);border-radius:9px;margin-top:8px"><strong>${escHtml(label)}:</strong> Configured on server.</div>`;
+        if (key === "google_oauth") {
+          return `<a class="btn" style="width:100%;margin-top:8px;justify-content:center" href="/api/auth/oauth/google/start?redirect=1">Continue with Google</a>`;
+        }
+        if (key === "facebook_oauth") {
+          return `<a class="btn" style="width:100%;margin-top:8px;justify-content:center" href="/api/auth/oauth/facebook/start?redirect=1">Continue with Facebook</a>`;
+        }
+        return `<div style="font-size:12px;color:var(--ok);padding:7px 10px;border:1px solid var(--border);border-radius:9px;margin-top:8px"><strong>${escHtml(label)}:</strong> Active (Twilio Verify).</div>`;
       }
       return `<div style="font-size:12px;color:var(--muted);padding:7px 10px;border:1px dashed var(--border);border-radius:9px;margin-top:8px"><strong>${escHtml(label)}:</strong> ${escHtml(t("auth_not_configured"))}</div>`;
     };
@@ -883,7 +903,31 @@ async function doPasswordResetRequest() {
   showAuthAlert("");
   const res = await apiFetch("/api/auth/password-reset/request", { method: "POST", skipAuthRedirect: true, body: { email } });
   if (!res.ok) { showAuthAlert(res.error); return; }
-  toast("If an account matches that email, recovery instructions have been prepared.");
+  toast("If an account matches that email, a password recovery link has been issued.");
+}
+
+async function doPasswordResetConfirm() {
+  const reset_token = (document.getElementById("rpToken")?.value || "").trim();
+  const new_password = document.getElementById("rpPass")?.value || "";
+  const confirm_password = document.getElementById("rpPass2")?.value || "";
+  if (!reset_token || !new_password) { showAuthAlert(t("err_req")); return; }
+  if (new_password.length < 8) { showAuthAlert(t("err_pw_len")); return; }
+  if (new_password !== confirm_password) { showAuthAlert(t("err_pw_match")); return; }
+  showAuthAlert("");
+  const btn = document.getElementById("rpSubmitBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiFetch("/api/auth/password-reset/confirm", {
+      method: "POST", skipAuthRedirect: true,
+      body: { reset_token, new_password }
+    });
+    if (!res.ok) { showAuthAlert(res.error); return; }
+    clearAuthState();
+    toast("Password updated! Please sign in with your new password.");
+    navigate("/login");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function doAcceptInvitation() {
@@ -1145,18 +1189,19 @@ async function openAgentChat(agentId) {
   if (STATE.route === "/app/ai-agents" && STATE.activeAgentId === agentId) renderAppModule();
 }
 
-async function sendAgentPrompt() {
+async function sendAgentPrompt(confirmAction = false, overrideMsg = "") {
   const agentId = STATE.activeAgentId;
   const inp = document.getElementById("aiPromptInp");
-  const message = (inp?.value || "").trim();
+  const message = (overrideMsg || inp?.value || "").trim();
   if (!agentId) return;
   if (message.length < 2) { STATE.aiChatError = t("err_req"); renderAppModule(); return; }
+  STATE.aiLastPrompt = message;
   STATE.aiChatLoading = true;
   STATE.aiChatError = "";
   renderAppModule();
   const res = await apiFetch(`/api/ai/agents/${encodeURIComponent(agentId)}/chat`, {
     method: "POST",
-    body: { message }
+    body: { message, require_confirmation: true, confirm_action: !!confirmAction }
   });
   STATE.aiChatLoading = false;
   if (res.unauthorized || !STATE.authenticated) return;
@@ -1334,6 +1379,14 @@ async function revokeInvitationFromUi(invId) {
   loadModuleData("/app/team");
 }
 
+async function resendInvitationFromUi(invId) {
+  const res = await apiFetch(`/api/team/invitations/${invId}/resend`, { method: "POST" });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not resend invitation.");
+  toast("Invitation email resent via Resend.");
+  loadModuleData("/app/team");
+}
+
 async function updateMemberRoleFromUi(userId) {
   const role = document.getElementById(`tmRole_${userId}`)?.value;
   const res = await apiFetch(`/api/team/${userId}/role`, { method: "PATCH", body: { role } });
@@ -1393,8 +1446,8 @@ function renderAppModule() {
     });
     const activeAgent = pool.find(a => a.id === STATE.activeAgentId);
     const provBanner = STATE.aiProvider?.external_llm_configured
-      ? `<div class="card" style="margin-bottom:16px;border-color:var(--ok)"><span class="badge ok">External LLM Configured</span> <span style="font-size:13px;color:var(--muted);margin-left:8px">${escHtml(t("ai_ext_notice"))}</span></div>`
-      : `<div class="card" style="margin-bottom:16px;border-color:var(--warn)"><span class="badge warn">Local DB-Grounded Mode</span> <span style="font-size:13px;color:var(--muted);margin-left:8px">${escHtml(t("ai_local_notice"))}</span></div>`;
+      ? `<div class="card" style="margin-bottom:16px;border-color:var(--ok)"><span class="badge ok">OpenRouter Connected (${escHtml(STATE.aiProvider.model || "")})</span> <span style="font-size:13px;color:var(--muted);margin-left:8px">${escHtml(STATE.aiProvider.external_processing_disclosure || t("ai_ext_notice"))}</span></div>`
+      : `<div class="card" style="margin-bottom:16px;border-color:var(--warn)"><span class="badge warn">Local DB-Grounded Mode</span> <span style="font-size:13px;color:var(--muted);margin-left:8px">${escHtml(STATE.aiProvider?.note || t("ai_local_notice"))}</span></div>`;
 
     let chatPanel = "";
     if (activeAgent) {
@@ -1414,7 +1467,7 @@ function renderAppModule() {
         </div>
         ${res ? `<div class="grid-2">
           <div class="card" style="background:var(--surface-2)"><span class="badge ok">${escHtml(t("ai_facts_title"))}</span><pre style="margin-top:8px;font-size:12px;white-space:pre-wrap;overflow:auto;max-height:220px">${escHtml(factsJson)}</pre></div>
-          <div class="card" style="background:var(--surface-2)"><span class="badge warn">${escHtml(t("ai_suggestions_title"))}</span><p style="margin-top:8px;font-size:13.5px">${escHtml(res.reply || "")}</p>${suggs.length ? `<ul style="margin-top:8px;padding-left:18px;font-size:13px">${suggs.map(x => `<li>${escHtml(x)}</li>`).join("")}</ul>` : ""}${acts.length ? `<div style="margin-top:10px"><strong>${escHtml(t("ai_actions_title"))}:</strong> ${acts.map(a => `<span class="badge ok">${escHtml(a)}</span>`).join(" ")}</div>` : ""}</div>
+          <div class="card" style="background:var(--surface-2)"><span class="badge warn">${escHtml(t("ai_suggestions_title"))}</span><p style="margin-top:8px;font-size:13.5px">${escHtml(res.model_summary || res.reply || "")}</p>${res.fallback_reason ? `<div style="margin-top:6px;font-size:12px;color:var(--warn)">Fallback to local DB-grounded mode (${escHtml(res.fallback_reason)}).</div>` : ""}${suggs.length ? `<ul style="margin-top:8px;padding-left:18px;font-size:13px">${suggs.map(x => `<li>${escHtml(x)}</li>`).join("")}</ul>` : ""}${res.pending_confirmation && res.pending_confirmation.required ? `<div style="margin-top:10px;padding:10px;border:1px solid var(--warn);border-radius:8px;font-size:12.5px"><strong>Confirmation required:</strong> ${escHtml(res.pending_confirmation.summary || "")} <div style="margin-top:8px"><button class="btn btn-primary" onclick="sendAgentPrompt(true, STATE.aiLastPrompt || '')">Confirm &amp; Execute</button></div></div>` : ""}${acts.length ? `<div style="margin-top:10px"><strong>${escHtml(t("ai_actions_title"))}:</strong> ${acts.map(a => `<span class="badge ok">${escHtml(a)}</span>`).join(" ")}</div>` : ""}</div>
         </div>` : `<div class="empty">${escHtml(STATE.aiChatLoading ? t("ai_sending") : t("ai_empty_chat"))}</div>`}
         ${STATE.aiHistory.length ? `<div style="margin-top:12px;font-size:12.5px;color:var(--muted)"><strong>Recent History (${STATE.aiHistory.length}):</strong> ${STATE.aiHistory.slice(0, 4).map(h => `<div>[${escHtml(h.role)}] ${escHtml(h.message)}</div>`).join("")}</div>` : ""}
       </div>`;
@@ -1681,10 +1734,10 @@ function renderAppModule() {
         </tr>`).join("")}</tbody></table>` : `<div class="empty">No members loaded.</div>`}
       </div>
       <div class="card">
-        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("team_pending"))}</h2><span class="badge ${STATE.data.emailDeliveryConfigured ? "ok" : "warn"}">${STATE.data.emailDeliveryConfigured ? "Email Delivery Active" : "Set SMTP_HOST or EMAIL_PROVIDER for Email Delivery"}</span></div>
+        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("team_pending"))}</h2><span class="badge ${STATE.data.emailDeliveryConfigured ? "ok" : "warn"}">${STATE.data.emailDeliveryConfigured ? "Resend Email Active" : "Set RESEND_API_KEY & NEXORA_EMAIL_FROM for Email Delivery"}</span></div>
         ${invs.length ? `<table><thead><tr><th>Email</th><th>${escHtml(t("role_label"))}</th><th>${escHtml(t("status_label"))}</th><th>Expires</th><th></th></tr></thead><tbody>${invs.map(inv => `<tr>
           <td>${escHtml(inv.email)}</td><td>${escHtml(inv.role)}</td><td><span class="badge">${escHtml(inv.status)}</span></td><td>${escHtml((inv.expires_at || "").slice(0,10))}</td>
-          <td>${inv.status === "pending" ? `<button class="btn btn-danger" onclick="revokeInvitationFromUi(${inv.id})">${escHtml(t("team_revoke_btn"))}</button>` : ""}</td>
+          <td style="display:flex;gap:6px">${inv.status === "pending" ? `${STATE.data.emailDeliveryConfigured ? `<button class="btn" onclick="resendInvitationFromUi(${inv.id})">Resend</button>` : ""}<button class="btn btn-danger" onclick="revokeInvitationFromUi(${inv.id})">${escHtml(t("team_revoke_btn"))}</button>` : ""}</td>
         </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("team_no_inv"))}</div>`}
       </div>`;
   }
@@ -1713,9 +1766,9 @@ function renderAppModule() {
     const p = STATE.authProviders || {};
     const rows = [
       ["email_password", "Email & Password", "Built-in (Active)"],
-      ["phone_otp", "Phone Number (SMS OTP)", "SMS_PROVIDER, SMS_API_KEY"],
-      ["google_oauth", "Google Sign-In", "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI"],
-      ["facebook_oauth", "Facebook Sign-In", "FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_REDIRECT_URI"]
+      ["phone_otp", "Phone Number (SMS OTP — Twilio Verify)", "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_VERIFY_SERVICE_SID"],
+      ["google_oauth", "Google Sign-In (OIDC + PKCE)", "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI"],
+      ["facebook_oauth", "Facebook Sign-In (Graph v27.0)", "FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_REDIRECT_URI"]
     ];
     root.innerHTML = `
       <div class="sec-head"><h1>${escHtml(t("sec_title"))}</h1><span class="badge ok">HttpOnly Cookie Sessions</span></div>
