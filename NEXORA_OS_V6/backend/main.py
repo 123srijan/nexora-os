@@ -56,7 +56,7 @@ from typing import Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from database import get_conn, init_db, utc_now
@@ -1854,12 +1854,12 @@ def serve_private_app_shell(request: Request, subpath: str = ""):
         token = auth_hdr.split(" ", 1)[1].strip()
     payload = security.decode_access_token(token) if token else None
     if not payload:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required. Please sign in at /login.", "redirect": "/login"})
+        return RedirectResponse(url="/login", status_code=303)
     conn = database.get_conn()
     try:
         rev = conn.execute("SELECT jti FROM revoked_tokens WHERE jti = ?", (payload.get("jti", ""),)).fetchone()
         if rev:
-            return JSONResponse(status_code=401, content={"detail": "Session expired or logged out. Please sign in again.", "redirect": "/login"})
+            return RedirectResponse(url="/login", status_code=303)
     finally:
         conn.close()
     return _serve_frontend_html()
