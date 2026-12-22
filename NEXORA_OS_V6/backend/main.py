@@ -1,0 +1,2280 @@
+from typing import Any
+import datetime
+import json
+import os
+import secrets
+from fastapi.responses import JSONResponse, Response
+import ai_agents
+import payments
+import storage as storage_mod
+from fastapi import WebSocket, WebSocketDisconnect
+from pathlib import Path
+import security
+import database
+
+BRAND_CONFIG_PATH = Path(__file__).resolve().parent / "brand_config.json"
+STORAGE_SVC = storage_mod.StorageService(Path(__file__).resolve().parent / "uploads")
+
+class RealtimeHub:
+    def __init__(self) -> None:
+        self.connections: dict[int, list[WebSocket]] = {}
+
+    async def connect(self, org_id: int, ws: WebSocket) -> None:
+        await ws.accept()
+        self.connections.setdefault(org_id, []).append(ws)
+
+    def disconnect(self, org_id: int, ws: WebSocket) -> None:
+        conns = self.connections.get(org_id, [])
+        if ws in conns:
+            conns.remove(ws)
+
+    async def broadcast(self, org_id: int, event: dict) -> None:
+        dead = []
+        for ws in self.connections.get(org_id, []):
+            try:
+                await ws.send_json(event)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(org_id, ws)
+
+REALTIME_HUB = RealtimeHub()
+"""PRAVYA SYSTEMS OS — Unified All-in-One Business Operating System API.
+One application, one authentication system, one database, 14 integrated modules.
+"""
+import csv
+from datetime import date
+import io
+import os
+from pathlib import Path
+import re
+import secrets
+from typing import Optional
+
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from database import get_conn, init_db, utc_now
+from security import (
+    ROLE_PERMISSIONS,
+    SlidingWindowRateLimiter,
+    create_access_token,
+    decode_access_token,
+    has_permission,
+    hash_password,
+    sanitize_filename,
+    sanitize_text,
+    compute_totp,
+    generate_totp_secret,
+    verify_password,
+    verify_totp,
+)
+
+init_db()
+
+app = FastAPI(
+    title="PRAVYA SYSTEMS OS",
+    version="6.0.0",
+    description="Unified All-in-One Business Operating System (app.pravyasystems.com)",
+)
+
+CORS_ORIGINS = [o.strip() for o in os.environ.get("PRAVYA_CORS_ORIGINS", "*").split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+rate_limiter = SlidingWindowRateLimiter(max_requests=240, window_seconds=60)
+UPLOAD_ROOT = Path(__file__).resolve().parent / "uploads"
+UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
+FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+@app.middleware("http")
+async def security_headers_and_rate_limit(request: Request, call_next):
+    client_ip = request.client.host if request.client else "unknown"
+    if not rate_limiter.allow(f"{client_ip}:{request.url.path}"):
+        return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Try again shortly."})
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+def write_audit(conn, org_id: int, actor: str, action: str, detail: str) -> None:
+    conn.execute(
+        "INSERT INTO audit_logs (org_id, actor_email, action, detail, created_at) VALUES (?, ?, ?, ?, ?)",
+        (org_id, actor, action, sanitize_text(detail)[:300], utc_now()),
+    )
+
+
+def push_notification(conn, org_id: int, category: str, message: str) -> None:
+    conn.execute(
+        "INSERT INTO notifications (org_id, category, message, is_read, created_at) VALUES (?, ?, ?, 0, ?)",
+        (org_id, category, sanitize_text(message)[:300], utc_now()),
+    )
+
+
+def qualify_lead(name: str, message: str, est_value: float = 0.0) -> tuple[int, str, str]:
+    txt = (message or "").lower()
+    score = 45
+    for kw, pts in [
+        ("urgent", 18), ("asap", 15), ("budget", 14), ("whatsapp", 12),
+        ("automate", 12), ("automation", 12), ("crm", 10), ("dashboard", 10),
+        ("quote", 12), ("proposal", 12), ("demo", 10), ("monthly", 8),
+    ]:
+        if kw in txt:
+            score += pts
+    if est_value >= 40000:
+        score += 12
+    elif est_value >= 15000:
+        score += 6
+    score = min(99, max(15, score))
+    tier = "HOT" if score >= 75 else ("WARM" if score >= 55 else "COLD")
+    draft = (
+        f"Hi {name}, thank you for contacting Pravya Systems. Based on your enquiry, "
+        f"we can configure an integrated workflow & CRM setup tailored to your team. "
+        f"Would you be available for a brief 15-minute scoping call?"
+    )
+    return score, tier, draft
+
+
+def get_current_user(authorization: Optional[str] = Header(default=None)) -> dict:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    token = authorization.split(" ", 1)[1].strip()
+    payload = decode_access_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    conn = get_conn()
+    try:
+        if conn.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (payload["jti"],)).fetchone():
+            raise HTTPException(status_code=401, detail="Token has been revoked")
+        row = conn.execute(
+            """SELECT u.id, u.org_id, u.full_name, u.email, u.role, u.department, u.is_active,
+                      o.name AS org_name, o.slug AS org_slug, o.currency, o.timezone, o.theme, o.plan
+               FROM users u JOIN organisations o ON o.id = u.org_id
+               WHERE u.id = ? AND u.org_id = ?""",
+            (int(payload["sub"]), int(payload["oid"])),
+        ).fetchone()
+        if not row or not row["is_active"]:
+            raise HTTPException(status_code=401, detail="User account inactive or missing")
+        user = dict(row)
+        user["jti"] = payload["jti"]
+        user["exp"] = payload["exp"]
+        return user
+    finally:
+        conn.close()
+
+
+def require_perm(perm: str):
+    def _checker(user: dict = Depends(get_current_user)) -> dict:
+        if not has_permission(user["role"], perm):
+            raise HTTPException(status_code=403, detail=f"Missing permission: {perm}")
+        return user
+    return _checker
+
+
+# ── Pydantic Schemas ──────────────────────────────────────────────────────────
+class RegisterRequest(BaseModel):
+    org_name: str = Field(..., min_length=2, max_length=100)
+    full_name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=8, max_length=128)
+    currency: str = "INR"
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str
+    totp_code: Optional[str] = None
+
+
+class CustomerCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    company: str = ""
+    email: str = ""
+    phone: str = ""
+    category: str = "SMB"
+    notes: str = ""
+
+
+class CommCreate(BaseModel):
+    channel: str = "Email"
+    summary: str = Field(..., min_length=2)
+
+
+class LeadCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    company: str = ""
+    contact: str = ""
+    source: str = "Website"
+    message: str = ""
+    est_value: float = 0.0
+    assigned_to: str = ""
+    followup_at: str = ""
+
+
+class LeadUpdate(BaseModel):
+    status: Optional[str] = None
+    assigned_to: Optional[str] = None
+    followup_at: Optional[str] = None
+
+
+class ProjectCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    customer_id: Optional[int] = None
+    priority: str = "MEDIUM"
+    deadline: str = ""
+    owner_email: str = ""
+
+
+class ProjectUpdate(BaseModel):
+    status: Optional[str] = None
+    progress: Optional[int] = Field(default=None, ge=0, le=100)
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(..., min_length=2)
+    project_id: Optional[int] = None
+    priority: str = "MEDIUM"
+    assignee_email: str = ""
+    due_date: str = ""
+
+
+class TaskUpdate(BaseModel):
+    status: Optional[str] = None
+    priority: Optional[str] = None
+
+
+class WorkflowCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    trigger_type: str = "webhook"
+    n8n_webhook_url: str = ""
+
+
+class FinanceRecordCreate(BaseModel):
+    record_type: str = Field(..., pattern="^(INCOME|EXPENSE)$")
+    category: str = Field(..., min_length=2)
+    amount: float = Field(..., gt=0)
+    tax_amount: float = Field(default=0.0, ge=0)
+    description: str = ""
+    record_date: str = ""
+
+
+class InvoiceCreate(BaseModel):
+    customer_id: Optional[int] = None
+    customer_name: str = Field(..., min_length=2)
+    amount: float = Field(..., gt=0)
+    tax_amount: float = Field(default=0.0, ge=0)
+    due_date: str = Field(..., min_length=8)
+
+
+class InvoiceStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(PENDING|PAID|OVERDUE|CANCELLED)$")
+
+
+class CampaignCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    channel: str = "LinkedIn"
+    campaign_type: str = "Content"
+    budget: float = Field(default=0.0, ge=0)
+    scheduled_date: str = ""
+
+
+class CampaignUpdate(BaseModel):
+    status: Optional[str] = None
+    leads_generated: Optional[int] = Field(default=None, ge=0)
+
+
+class ProductCreate(BaseModel):
+    name: str = Field(..., min_length=2)
+    plan_tier: str = "Starter"
+    monthly_price: float = Field(..., ge=0)
+    currency: str = "INR"
+
+
+class SubscriptionCreate(BaseModel):
+    customer_id: Optional[int] = None
+    product_id: Optional[int] = None
+    customer_name: str = Field(..., min_length=2)
+    product_name: str = Field(..., min_length=2)
+    mrr: float = Field(..., ge=0)
+    renewal_date: str = ""
+
+
+class TeamInviteCreate(BaseModel):
+    full_name: str = Field(..., min_length=2)
+    email: str = Field(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(..., min_length=8)
+    role: str = Field(default="member", pattern="^(admin|manager|employee|member|viewer)$")
+    department: str = "Operations"
+
+
+class SettingsUpdate(BaseModel):
+    org_name: Optional[str] = None
+    currency: Optional[str] = None
+    timezone: Optional[str] = None
+    theme: Optional[str] = None
+
+
+class AICommandRequest(BaseModel):
+    command: str = Field(..., min_length=2, max_length=1000)
+
+
+# ── Health & Single-App Root ──────────────────────────────────────────────────
+@app.get("/api/health")
+def api_health():
+    return {"status": "ok", "application": "PRAVYA SYSTEMS OS", "version": "3.0.0"}
+
+
+@app.get("/", include_in_schema=False)
+def serve_os_frontend():
+    if FRONTEND_INDEX.exists():
+        return FileResponse(FRONTEND_INDEX)
+    return {"status": "ok", "application": "PRAVYA SYSTEMS OS"}
+
+
+# ── 1. Authentication & Session Management ────────────────────────────────────
+@app.post("/api/auth/register", status_code=201)
+def register(payload: RegisterRequest):
+    email = payload.email.strip().lower()
+    slug_base = re.sub(r"[^a-z0-9]+", "-", payload.org_name.lower()).strip("-") or "org"
+    slug = f"{slug_base}-{secrets.token_hex(3)}"
+    conn = get_conn()
+    try:
+        if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            raise HTTPException(status_code=409, detail="Email already registered")
+        cur_o = conn.execute(
+            "INSERT INTO organisations (name, slug, currency, created_at) VALUES (?, ?, ?, ?)",
+            (sanitize_text(payload.org_name), slug, payload.currency.upper(), utc_now()),
+        )
+        org_id = cur_o.lastrowid
+        cur_u = conn.execute(
+            "INSERT INTO users (org_id, full_name, email, password_hash, role, department, is_active, created_at) VALUES (?, ?, ?, ?, 'owner', 'Executive', 1, ?)",
+            (org_id, sanitize_text(payload.full_name), email, hash_password(payload.password), utc_now()),
+        )
+        user_id = cur_u.lastrowid
+        # Register the 3 standard n8n workflows in safe inactive state
+        for wf_name, trig in [
+            ("01_lead_intake_and_qualification", "webhook"),
+            ("02_followup_reminder_engine", "schedule_daily_0900"),
+            ("03_daily_owner_mis_report", "schedule_daily_2000"),
+        ]:
+            conn.execute(
+                "INSERT INTO workflows (org_id, name, trigger_type, is_active, created_at) VALUES (?, ?, ?, 0, ?)",
+                (org_id, wf_name, trig, utc_now()),
+            )
+        push_notification(conn, org_id, "SYSTEM", f"Welcome to PRAVYA SYSTEMS OS, {payload.full_name}.")
+        write_audit(conn, org_id, email, "ORG_REGISTERED", f"Created organisation {payload.org_name}")
+        conn.commit()
+        token, _, exp = create_access_token(user_id, org_id, email, "owner")
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "expires_at": exp,
+            "user": {"id": user_id, "org_id": org_id, "org_name": payload.org_name, "org_slug": slug, "full_name": payload.full_name, "email": email, "role": "owner"},
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginRequest):
+    email = payload.email.strip().lower()
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            """SELECT u.*, o.name AS org_name, o.slug AS org_slug
+               FROM users u JOIN organisations o ON o.id = u.org_id WHERE u.email = ?""",
+            (email,),
+        ).fetchone()
+        if not row or not verify_password(payload.password, row["password_hash"]):
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+        if not row["is_active"]:
+            raise HTTPException(status_code=403, detail="Account disabled")
+        if row["totp_enabled"] and not verify_totp(row["totp_secret"], payload.totp_code or ""):
+            conn.execute("INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, 'client', '2FA_FAILED', ?)", (row["org_id"], row["email"], utc_now()))
+            conn.commit()
+            raise HTTPException(status_code=401, detail="Valid 2FA TOTP code required")
+        token, _, exp = create_access_token(row["id"], row["org_id"], row["email"], row["role"])
+        conn.execute("INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, 'client', 'SUCCESS', ?)", (row["org_id"], row["email"], utc_now()))
+        write_audit(conn, row["org_id"], row["email"], "USER_LOGIN", "Session started")
+        conn.commit()
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "expires_at": exp,
+            "user": {
+                "id": row["id"], "org_id": row["org_id"], "org_name": row["org_name"],
+                "org_slug": row["org_slug"], "full_name": row["full_name"],
+                "email": row["email"], "role": row["role"],
+            },
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/logout")
+def logout(user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        conn.execute("INSERT OR IGNORE INTO revoked_tokens (jti, exp) VALUES (?, ?)", (user["jti"], user["exp"]))
+        write_audit(conn, user["org_id"], user["email"], "USER_LOGOUT", "Token revoked")
+        conn.commit()
+        return {"status": "logged_out"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/auth/me")
+def me(user: dict = Depends(get_current_user)):
+    return {
+        "user": {k: v for k, v in user.items() if k not in ("jti", "exp")},
+        "permissions": sorted(ROLE_PERMISSIONS.get(user["role"], set())),
+    }
+
+
+# ── 2. Central Command Dashboard (100% Live Database Records) ─────────────────
+@app.get("/api/dashboard/summary")
+def dashboard_summary(user: dict = Depends(require_perm("dashboard:read"))):
+    oid = user["org_id"]
+    today_iso = date.today().isoformat()
+    conn = get_conn()
+    try:
+        total_customers = conn.execute("SELECT COUNT(*) FROM customers WHERE org_id = ?", (oid,)).fetchone()[0]
+        total_leads = conn.execute("SELECT COUNT(*) FROM leads WHERE org_id = ?", (oid,)).fetchone()[0]
+        new_enquiries = conn.execute("SELECT COUNT(*) FROM leads WHERE org_id = ? AND status = 'NEW'", (oid,)).fetchone()[0]
+        active_projects = conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status != 'COMPLETED'", (oid,)).fetchone()[0]
+        completed_projects = conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status = 'COMPLETED'", (oid,)).fetchone()[0]
+        revenue = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'INCOME'", (oid,)).fetchone()[0]
+        expenses = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'EXPENSE'", (oid,)).fetchone()[0]
+        pending_invoices = conn.execute("SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM invoices WHERE org_id = ? AND status IN ('PENDING','OVERDUE')", (oid,)).fetchone()
+        sub_mrr = conn.execute("SELECT COALESCE(SUM(mrr), 0) FROM subscriptions WHERE org_id = ? AND status = 'ACTIVE'", (oid,)).fetchone()[0]
+        upcoming_tasks = [dict(r) for r in conn.execute("SELECT * FROM tasks WHERE org_id = ? AND status != 'DONE' ORDER BY due_date ASC LIMIT 6", (oid,)).fetchall()]
+        recent_activities = [dict(r) for r in conn.execute("SELECT * FROM audit_logs WHERE org_id = ? ORDER BY id DESC LIMIT 8", (oid,)).fetchall()]
+        unread_alerts = [dict(r) for r in conn.execute("SELECT * FROM notifications WHERE org_id = ? AND is_read = 0 ORDER BY id DESC LIMIT 6", (oid,)).fetchall()]
+        overdue_inv = conn.execute("SELECT COUNT(*) FROM invoices WHERE org_id = ? AND status != 'PAID' AND status != 'CANCELLED' AND due_date < ?", (oid, today_iso)).fetchone()[0]
+        return {
+            "total_customers": total_customers,
+            "total_leads": total_leads,
+            "new_enquiries": new_enquiries,
+            "active_projects": active_projects,
+            "completed_projects": completed_projects,
+            "revenue": round(float(revenue), 2),
+            "expenses": round(float(expenses), 2),
+            "net_profit": round(float(revenue) - float(expenses), 2),
+            "pending_invoices_count": pending_invoices[0],
+            "pending_invoices_amount": round(float(pending_invoices[1]), 2),
+            "overdue_invoices_count": overdue_inv,
+            "subscription_mrr": round(float(sub_mrr), 2),
+            "upcoming_tasks": upcoming_tasks,
+            "recent_activities": recent_activities,
+            "business_alerts": unread_alerts,
+            "hypothetical_forecast_note": "Any forward projection is strictly a hypothetical model based on current MRR and open pipeline.",
+        }
+    finally:
+        conn.close()
+
+
+# ── 3. Central AI Assistant (Real DB Queries + Permission-Checked Actions) ────
+@app.post("/api/ai/command")
+def ai_command(payload: AICommandRequest, user: dict = Depends(require_perm("ai:execute"))):
+    cmd = payload.command.strip()
+    low = cmd.lower()
+    oid = user["org_id"]
+    engine = "live_llm_configured" if (os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY")) else "internal_rule_engine"
+    conn = get_conn()
+    try:
+        if "follow-up" in low or "follow up" in low:
+            if "create" not in low:
+                rows = [dict(r) for r in conn.execute("SELECT id, name, company, tier, score, status FROM leads WHERE org_id = ? AND (followup_at = '' OR followup_at IS NULL) ORDER BY score DESC LIMIT 20", (oid,)).fetchall()]
+                msg = f"Found {len(rows)} lead(s) without a scheduled follow-up." if rows else "All leads currently have a follow-up scheduled."
+                return {"engine": engine, "intent": "leads_no_followup", "message": msg, "data": rows, "suggested_action": "confirm_create_followup_tasks" if rows else None}
+
+        if "new customer" in low or "show my customer" in low or "list customer" in low:
+            rows = [dict(r) for r in conn.execute("SELECT id, name, company, category, status, created_at FROM customers WHERE org_id = ? ORDER BY id DESC LIMIT 10", (oid,)).fetchall()]
+            msg = f"Found {len(rows)} customer(s) in your live CRM database." if rows else "No customers recorded yet in your CRM database."
+            return {"engine": engine, "intent": "crm_lookup", "message": msg, "data": rows}
+
+        if "overdue invoice" in low or "pending invoice" in low:
+            today_iso = date.today().isoformat()
+            rows = [dict(r) for r in conn.execute("SELECT invoice_number, customer_name, amount, status, due_date FROM invoices WHERE org_id = ? AND status IN ('PENDING','OVERDUE') AND due_date <= ? ORDER BY due_date ASC", (oid, today_iso)).fetchall()]
+            total = sum(float(r["amount"]) for r in rows)
+            msg = f"Found {len(rows)} overdue/due invoice(s) totaling {user['currency']} {total:,.2f}." if rows else "No overdue invoices found."
+            return {"engine": engine, "intent": "invoice_lookup", "message": msg, "data": rows}
+
+        if "revenue" in low or "profit" in low or "financial" in low:
+            rev = float(conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'INCOME'", (oid,)).fetchone()[0])
+            exp = float(conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'EXPENSE'", (oid,)).fetchone()[0])
+            mrr = float(conn.execute("SELECT COALESCE(SUM(mrr), 0) FROM subscriptions WHERE org_id = ? AND status = 'ACTIVE'", (oid,)).fetchone()[0])
+            return {
+                "engine": engine,
+                "intent": "finance_analysis",
+                "message": f"Verified Ledger: Revenue {user['currency']} {rev:,.2f}, Expenses {user['currency']} {exp:,.2f}, Net Profit {user['currency']} {rev - exp:,.2f}, Active Subscription MRR {user['currency']} {mrr:,.2f}.",
+                "data": {"revenue": rev, "expenses": exp, "net_profit": rev - exp, "mrr": mrr},
+            }
+
+        if "create" in low and "task" in low:
+            if not has_permission(user["role"], "projects:write"):
+                raise HTTPException(status_code=403, detail="Your role cannot create tasks via AI Assistant")
+            title = cmd.split(":", 1)[1].strip() if ":" in cmd else cmd.replace("create a follow-up task", "").replace("create task", "").strip() or "AI Follow-up Task"
+            cur = conn.execute(
+                "INSERT INTO tasks (org_id, title, status, priority, assignee_email, due_date, created_at) VALUES (?, ?, 'TODO', 'HIGH', ?, ?, ?)",
+                (oid, sanitize_text(title), user["email"], date.today().isoformat(), utc_now()),
+            )
+            push_notification(conn, oid, "TASK", f"AI Assistant created task: {title}")
+            write_audit(conn, oid, user["email"], "AI_TASK_CREATED", title)
+            conn.commit()
+            return {"engine": engine, "intent": "task_created", "message": f"Created task #{cur.lastrowid}: '{title}'.", "data": {"task_id": cur.lastrowid, "title": title}}
+
+        if "proposal" in low:
+            return {
+                "engine": engine,
+                "intent": "proposal_draft",
+                "message": (
+                    f"Sales Proposal Outline ({user['org_name']}):\n"
+                    "1. Problem Statement: Manual enquiry tracking and delayed follow-ups.\n"
+                    "2. Proposed Solution: Unified PRAVYA SYSTEMS OS CRM + n8n WhatsApp/Email automation + Live MIS.\n"
+                    "3. Delivery Timeline: 7–14 days implementation + 30-day pilot support.\n"
+                    "4. Commercials: Insert agreed setup & monthly retainer before sending."
+                ),
+                "data": {},
+            }
+
+        # Default: real business performance summary from DB
+        leads_c = conn.execute("SELECT COUNT(*) FROM leads WHERE org_id = ?", (oid,)).fetchone()[0]
+        cust_c = conn.execute("SELECT COUNT(*) FROM customers WHERE org_id = ?", (oid,)).fetchone()[0]
+        proj_c = conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status != 'COMPLETED'", (oid,)).fetchone()[0]
+        open_t = conn.execute("SELECT COUNT(*) FROM tasks WHERE org_id = ? AND status != 'DONE'", (oid,)).fetchone()[0]
+        return {
+            "engine": engine,
+            "intent": "business_summary",
+            "message": f"Live Snapshot for {user['org_name']}: {cust_c} customers, {leads_c} leads, {proj_c} active projects, and {open_t} open tasks. Try commands like 'Show my new customers', 'Analyse this month\\'s revenue', 'Find overdue invoices', or 'Create a follow-up task: Call pilot lead'.",
+            "data": {"customers": cust_c, "leads": leads_c, "active_projects": proj_c, "open_tasks": open_t},
+        }
+    finally:
+        conn.close()
+
+
+# ── 4. CRM Module ─────────────────────────────────────────────────────────────
+@app.post("/api/customers", status_code=201)
+def create_customer(payload: CustomerCreate, user: dict = Depends(require_perm("crm:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO customers (org_id, name, company, email, phone, category, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (user["org_id"], sanitize_text(payload.name), sanitize_text(payload.company), sanitize_text(payload.email), sanitize_text(payload.phone), sanitize_text(payload.category), sanitize_text(payload.notes), utc_now()),
+        )
+        push_notification(conn, user["org_id"], "CRM", f"New customer added: {payload.name}")
+        write_audit(conn, user["org_id"], user["email"], "CUSTOMER_CREATED", payload.name)
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM customers WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/customers")
+def list_customers(q: Optional[str] = None, category: Optional[str] = None, user: dict = Depends(require_perm("crm:read"))):
+    conn = get_conn()
+    try:
+        sql = "SELECT * FROM customers WHERE org_id = ?"
+        params: list = [user["org_id"]]
+        if category:
+            sql += " AND category = ?"
+            params.append(category)
+        if q:
+            sql += " AND (LOWER(name) LIKE ? OR LOWER(company) LIKE ? OR LOWER(email) LIKE ?)"
+            like = f"%{q.lower()}%"
+            params.extend([like, like, like])
+        sql += " ORDER BY id DESC"
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.post("/api/customers/{customer_id}/communications", status_code=201)
+def add_communication(customer_id: int, payload: CommCreate, user: dict = Depends(require_perm("crm:write"))):
+    conn = get_conn()
+    try:
+        if not conn.execute("SELECT 1 FROM customers WHERE id = ? AND org_id = ?", (customer_id, user["org_id"])).fetchone():
+            raise HTTPException(status_code=404, detail="Customer not found")
+        cur = conn.execute(
+            "INSERT INTO communications (org_id, customer_id, channel, summary, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user["org_id"], customer_id, sanitize_text(payload.channel), sanitize_text(payload.summary), user["email"], utc_now()),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM communications WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/customers/export")
+def export_customers_csv(user: dict = Depends(require_perm("crm:read"))):
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM customers WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "name", "company", "email", "phone", "category", "status", "created_at"])
+        for r in rows:
+            w.writerow([r["id"], r["name"], r["company"], r["email"], r["phone"], r["category"], r["status"], r["created_at"]])
+        buf.seek(0)
+        return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=pravya_customers.csv"})
+    finally:
+        conn.close()
+
+
+# ── 5. Lead Management (LeadPulse Lite Integrated) ────────────────────────────
+@app.post("/api/public/enquiry/{org_slug}", status_code=201)
+def public_enquiry(org_slug: str, payload: LeadCreate):
+    conn = get_conn()
+    try:
+        org = conn.execute("SELECT id FROM organisations WHERE slug = ? AND status = 'active'", (org_slug,)).fetchone()
+        if not org:
+            raise HTTPException(status_code=404, detail="Organisation not found")
+        score, tier, draft = qualify_lead(payload.name, payload.message, payload.est_value)
+        cur = conn.execute(
+            "INSERT INTO leads (org_id, name, company, contact, source, message, score, tier, status, est_value, ai_draft, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?)",
+            (org["id"], sanitize_text(payload.name), sanitize_text(payload.company), sanitize_text(payload.contact), sanitize_text(payload.source), sanitize_text(payload.message), score, tier, payload.est_value, draft, utc_now()),
+        )
+        push_notification(conn, org["id"], "LEAD", f"New {tier} public enquiry from {payload.name}")
+        conn.commit()
+        return {"id": cur.lastrowid, "score": score, "tier": tier, "status": "received"}
+    finally:
+        conn.close()
+
+
+@app.post("/api/leads", status_code=201)
+def create_lead(payload: LeadCreate, user: dict = Depends(require_perm("leads:write"))):
+    score, tier, draft = qualify_lead(payload.name, payload.message, payload.est_value)
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO leads (org_id, name, company, contact, source, message, score, tier, status, assigned_to, est_value, followup_at, ai_draft, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?)",
+            (user["org_id"], sanitize_text(payload.name), sanitize_text(payload.company), sanitize_text(payload.contact), sanitize_text(payload.source), sanitize_text(payload.message), score, tier, sanitize_text(payload.assigned_to), payload.est_value, sanitize_text(payload.followup_at), draft, utc_now()),
+        )
+        push_notification(conn, user["org_id"], "LEAD", f"New {tier} lead: {payload.name} (Score {score})")
+        write_audit(conn, user["org_id"], user["email"], "LEAD_CREATED", f"{payload.name} ({tier})")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM leads WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/leads")
+def list_leads(tier: Optional[str] = None, status_filter: Optional[str] = None, q: Optional[str] = None, user: dict = Depends(require_perm("leads:read"))):
+    conn = get_conn()
+    try:
+        sql = "SELECT * FROM leads WHERE org_id = ?"
+        params: list = [user["org_id"]]
+        if tier:
+            sql += " AND tier = ?"
+            params.append(tier.upper())
+        if status_filter:
+            sql += " AND status = ?"
+            params.append(status_filter.upper())
+        if q:
+            sql += " AND (LOWER(name) LIKE ? OR LOWER(company) LIKE ? OR LOWER(message) LIKE ?)"
+            like = f"%{q.lower()}%"
+            params.extend([like, like, like])
+        sql += " ORDER BY id DESC"
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.patch("/api/leads/{lead_id}")
+def update_lead(lead_id: int, payload: LeadUpdate, user: dict = Depends(require_perm("leads:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM leads WHERE id = ? AND org_id = ?", (lead_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Lead not found")
+        new_status = payload.status or row["status"]
+        new_assign = sanitize_text(payload.assigned_to) if payload.assigned_to is not None else row["assigned_to"]
+        new_fu = sanitize_text(payload.followup_at) if payload.followup_at is not None else row["followup_at"]
+        conn.execute("UPDATE leads SET status = ?, assigned_to = ?, followup_at = ? WHERE id = ? AND org_id = ?", (new_status, new_assign, new_fu, lead_id, user["org_id"]))
+        write_audit(conn, user["org_id"], user["email"], "LEAD_UPDATED", f"lead:{lead_id}->{new_status}")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.delete("/api/leads/{lead_id}")
+def delete_lead(lead_id: int, user: dict = Depends(require_perm("leads:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute("DELETE FROM leads WHERE id = ? AND org_id = ?", (lead_id, user["org_id"]))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Lead not found")
+        write_audit(conn, user["org_id"], user["email"], "LEAD_DELETED", f"lead:{lead_id}")
+        conn.commit()
+        return {"deleted": True, "id": lead_id}
+    finally:
+        conn.close()
+
+
+@app.get("/api/leads/export")
+def export_leads_csv(user: dict = Depends(require_perm("leads:read"))):
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM leads WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "name", "company", "contact", "source", "score", "tier", "status", "est_value", "created_at"])
+        for r in rows:
+            w.writerow([r["id"], r["name"], r["company"], r["contact"], r["source"], r["score"], r["tier"], r["status"], r["est_value"], r["created_at"]])
+        buf.seek(0)
+        return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=pravya_leads.csv"})
+    finally:
+        conn.close()
+
+
+# ── 6. Projects & Tasks ───────────────────────────────────────────────────────
+@app.post("/api/projects", status_code=201)
+def create_project(payload: ProjectCreate, user: dict = Depends(require_perm("projects:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO projects (org_id, name, customer_id, status, priority, progress, deadline, owner_email, created_at) VALUES (?, ?, ?, 'ACTIVE', ?, 0, ?, ?, ?)",
+            (user["org_id"], sanitize_text(payload.name), payload.customer_id, payload.priority.upper(), sanitize_text(payload.deadline), sanitize_text(payload.owner_email or user["email"]), utc_now()),
+        )
+        write_audit(conn, user["org_id"], user["email"], "PROJECT_CREATED", payload.name)
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM projects WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/projects")
+def list_projects(user: dict = Depends(require_perm("projects:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM projects WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.patch("/api/projects/{project_id}")
+def update_project(project_id: int, payload: ProjectUpdate, user: dict = Depends(require_perm("projects:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM projects WHERE id = ? AND org_id = ?", (project_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Project not found")
+        new_status = payload.status.upper() if payload.status else row["status"]
+        new_prog = payload.progress if payload.progress is not None else (100 if new_status == "COMPLETED" else row["progress"])
+        conn.execute("UPDATE projects SET status = ?, progress = ? WHERE id = ? AND org_id = ?", (new_status, new_prog, project_id, user["org_id"]))
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.post("/api/tasks", status_code=201)
+def create_task(payload: TaskCreate, user: dict = Depends(require_perm("projects:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO tasks (org_id, project_id, title, status, priority, assignee_email, due_date, created_at) VALUES (?, ?, ?, 'TODO', ?, ?, ?, ?)",
+            (user["org_id"], payload.project_id, sanitize_text(payload.title), payload.priority.upper(), sanitize_text(payload.assignee_email or user["email"]), sanitize_text(payload.due_date), utc_now()),
+        )
+        push_notification(conn, user["org_id"], "TASK", f"Task assigned: {payload.title}")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/tasks")
+def list_tasks(user: dict = Depends(require_perm("projects:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM tasks WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.patch("/api/tasks/{task_id}")
+def update_task(task_id: int, payload: TaskUpdate, user: dict = Depends(require_perm("projects:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM tasks WHERE id = ? AND org_id = ?", (task_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Task not found")
+        conn.execute(
+            "UPDATE tasks SET status = ?, priority = ? WHERE id = ? AND org_id = ?",
+            (payload.status.upper() if payload.status else row["status"], payload.priority.upper() if payload.priority else row["priority"], task_id, user["org_id"]),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+# ── 7. Automation Module (n8n Integrated) ─────────────────────────────────────
+@app.get("/api/workflows")
+def list_workflows(user: dict = Depends(require_perm("automation:read"))):
+    conn = get_conn()
+    try:
+        wfs = [dict(r) for r in conn.execute("SELECT * FROM workflows WHERE org_id = ? ORDER BY id ASC", (user["org_id"],)).fetchall()]
+        runs = [dict(r) for r in conn.execute("SELECT * FROM workflow_runs WHERE org_id = ? ORDER BY id DESC LIMIT 20", (user["org_id"],)).fetchall()]
+        return {"workflows": wfs, "recent_runs": runs}
+    finally:
+        conn.close()
+
+
+@app.post("/api/workflows", status_code=201)
+def create_workflow(payload: WorkflowCreate, user: dict = Depends(require_perm("automation:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO workflows (org_id, name, trigger_type, n8n_webhook_url, is_active, created_at) VALUES (?, ?, ?, ?, 0, ?)",
+            (user["org_id"], sanitize_text(payload.name), sanitize_text(payload.trigger_type), sanitize_text(payload.n8n_webhook_url), utc_now()),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM workflows WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.post("/api/workflows/{wf_id}/toggle")
+def toggle_workflow(wf_id: int, user: dict = Depends(require_perm("automation:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM workflows WHERE id = ? AND org_id = ?", (wf_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Workflow not found")
+        nxt = 0 if row["is_active"] else 1
+        conn.execute("UPDATE workflows SET is_active = ? WHERE id = ? AND org_id = ?", (nxt, wf_id, user["org_id"]))
+        write_audit(conn, user["org_id"], user["email"], "WORKFLOW_TOGGLED", f"{row['name']} -> {'ACTIVE' if nxt else 'PAUSED'}")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM workflows WHERE id = ?", (wf_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.post("/api/workflows/{wf_id}/trigger")
+def trigger_workflow(wf_id: int, user: dict = Depends(require_perm("automation:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM workflows WHERE id = ? AND org_id = ?", (wf_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Workflow not found")
+        detail = f"Executed local trigger for {row['name']} (n8n webhook: {row['n8n_webhook_url'] or 'not configured'})"
+        conn.execute("UPDATE workflows SET runs_count = runs_count + 1, last_status = 'SUCCESS' WHERE id = ?", (wf_id,))
+        conn.execute("INSERT INTO workflow_runs (org_id, workflow_id, status, detail, executed_at) VALUES (?, ?, 'SUCCESS', ?, ?)", (user["org_id"], wf_id, detail, utc_now()))
+        conn.commit()
+        return {"status": "SUCCESS", "detail": detail}
+    finally:
+        conn.close()
+
+
+# ── 8. Finance & Invoices Module (No Real Payment Transfers) ──────────────────
+@app.post("/api/finance/records", status_code=201)
+def create_finance_record(payload: FinanceRecordCreate, user: dict = Depends(require_perm("finance:write"))):
+    conn = get_conn()
+    try:
+        rec_date = payload.record_date or date.today().isoformat()
+        cur = conn.execute(
+            "INSERT INTO financial_records (org_id, record_type, category, amount, tax_amount, description, record_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (user["org_id"], payload.record_type, sanitize_text(payload.category), payload.amount, payload.tax_amount, sanitize_text(payload.description), rec_date, utc_now()),
+        )
+        write_audit(conn, user["org_id"], user["email"], "FINANCE_RECORDED", f"{payload.record_type} {payload.amount} ({payload.category})")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM financial_records WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/finance/pnl")
+def finance_pnl(user: dict = Depends(require_perm("finance:read"))):
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        records = [dict(r) for r in conn.execute("SELECT * FROM financial_records WHERE org_id = ? ORDER BY record_date DESC, id DESC", (oid,)).fetchall()]
+        income = sum(float(r["amount"]) for r in records if r["record_type"] == "INCOME")
+        expenses = sum(float(r["amount"]) for r in records if r["record_type"] == "EXPENSE")
+        tax_total = sum(float(r["tax_amount"]) for r in records)
+        return {
+            "currency": user["currency"],
+            "total_income": round(income, 2),
+            "total_expenses": round(expenses, 2),
+            "net_profit": round(income - expenses, 2),
+            "total_tax_recorded": round(tax_total, 2),
+            "live_payment_transfers_enabled": False,
+            "records": records,
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/invoices", status_code=201)
+def create_invoice(payload: InvoiceCreate, user: dict = Depends(require_perm("finance:write"))):
+    conn = get_conn()
+    try:
+        cnt = conn.execute("SELECT COUNT(*) FROM invoices WHERE org_id = ?", (user["org_id"],)).fetchone()[0] + 1
+        inv_no = f"INV-{date.today().year}-{cnt:04d}"
+        cur = conn.execute(
+            "INSERT INTO invoices (org_id, invoice_number, customer_id, customer_name, amount, tax_amount, status, due_date, created_at) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)",
+            (user["org_id"], inv_no, payload.customer_id, sanitize_text(payload.customer_name), payload.amount, payload.tax_amount, sanitize_text(payload.due_date), utc_now()),
+        )
+        push_notification(conn, user["org_id"], "INVOICE", f"Created invoice {inv_no} for {payload.customer_name} (due {payload.due_date})")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM invoices WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/invoices")
+def list_invoices(user: dict = Depends(require_perm("finance:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM invoices WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.patch("/api/invoices/{invoice_id}/status")
+def update_invoice_status(invoice_id: int, payload: InvoiceStatusUpdate, user: dict = Depends(require_perm("finance:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute("UPDATE invoices SET status = ? WHERE id = ? AND org_id = ?", (payload.status, invoice_id, user["org_id"]))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Invoice not found")
+        write_audit(conn, user["org_id"], user["email"], "INVOICE_STATUS", f"invoice:{invoice_id}->{payload.status}")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+# ── 9. Marketing Module (No Auto-Sending Without Approval) ────────────────────
+@app.post("/api/marketing/campaigns", status_code=201)
+def create_campaign(payload: CampaignCreate, user: dict = Depends(require_perm("marketing:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO campaigns (org_id, name, channel, campaign_type, status, budget, leads_generated, scheduled_date, created_at) VALUES (?, ?, ?, ?, 'DRAFT', ?, 0, ?, ?)",
+            (user["org_id"], sanitize_text(payload.name), sanitize_text(payload.channel), sanitize_text(payload.campaign_type), payload.budget, sanitize_text(payload.scheduled_date), utc_now()),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM campaigns WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/marketing/campaigns")
+def list_campaigns(user: dict = Depends(require_perm("marketing:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM campaigns WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.patch("/api/marketing/campaigns/{camp_id}")
+def update_campaign(camp_id: int, payload: CampaignUpdate, user: dict = Depends(require_perm("marketing:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM campaigns WHERE id = ? AND org_id = ?", (camp_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Campaign not found")
+        conn.execute(
+            "UPDATE campaigns SET status = ?, leads_generated = ? WHERE id = ? AND org_id = ?",
+            (payload.status.upper() if payload.status else row["status"], payload.leads_generated if payload.leads_generated is not None else row["leads_generated"], camp_id, user["org_id"]),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM campaigns WHERE id = ?", (camp_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+# ── 10. Products & Subscriptions (Live Payments Disabled Pending Approval) ────
+@app.post("/api/products", status_code=201)
+def create_product(payload: ProductCreate, user: dict = Depends(require_perm("products:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO products (org_id, name, plan_tier, monthly_price, currency, status, created_at) VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?)",
+            (user["org_id"], sanitize_text(payload.name), sanitize_text(payload.plan_tier), payload.monthly_price, payload.currency.upper(), utc_now()),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM products WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/products")
+def list_products(user: dict = Depends(require_perm("products:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM products WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.post("/api/subscriptions", status_code=201)
+def create_subscription(payload: SubscriptionCreate, user: dict = Depends(require_perm("products:write"))):
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO subscriptions (org_id, customer_id, product_id, customer_name, product_name, mrr, status, renewal_date, created_at) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)",
+            (user["org_id"], payload.customer_id, payload.product_id, sanitize_text(payload.customer_name), sanitize_text(payload.product_name), payload.mrr, sanitize_text(payload.renewal_date), utc_now()),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM subscriptions WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/subscriptions")
+def list_subscriptions(user: dict = Depends(require_perm("products:read"))):
+    conn = get_conn()
+    try:
+        subs = [dict(r) for r in conn.execute("SELECT * FROM subscriptions WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()]
+        return {"live_payment_gateway_enabled": False, "total_mrr": sum(float(s["mrr"]) for s in subs if s["status"] == "ACTIVE"), "subscriptions": subs}
+    finally:
+        conn.close()
+
+
+# ── 11. Analytics & BI Module ─────────────────────────────────────────────────
+@app.get("/api/analytics/full")
+def analytics_full(user: dict = Depends(require_perm("analytics:read"))):
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        leads = conn.execute("SELECT tier, status, source, est_value FROM leads WHERE org_id = ?", (oid,)).fetchall()
+        by_tier = {"HOT": 0, "WARM": 0, "COLD": 0}
+        by_source: dict[str, int] = {}
+        won = 0
+        for l in leads:
+            by_tier[l["tier"]] = by_tier.get(l["tier"], 0) + 1
+            by_source[l["source"]] = by_source.get(l["source"], 0) + 1
+            if l["status"] == "WON":
+                won += 1
+        conv_rate = round((won / len(leads)) * 100, 1) if leads else 0.0
+        rev = float(conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'INCOME'", (oid,)).fetchone()[0])
+        exp = float(conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'EXPENSE'", (oid,)).fetchone()[0])
+        mrr = float(conn.execute("SELECT COALESCE(SUM(mrr), 0) FROM subscriptions WHERE org_id = ? AND status = 'ACTIVE'", (oid,)).fetchone()[0])
+        camp_leads = int(conn.execute("SELECT COALESCE(SUM(leads_generated), 0) FROM campaigns WHERE org_id = ?", (oid,)).fetchone()[0])
+        proj_done = int(conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status = 'COMPLETED'", (oid,)).fetchone()[0])
+        proj_all = int(conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ?", (oid,)).fetchone()[0])
+        return {
+            "lead_conversion_pct": conv_rate,
+            "leads_by_tier": by_tier,
+            "leads_by_source": by_source,
+            "total_revenue": round(rev, 2),
+            "total_expenses": round(exp, 2),
+            "net_profit": round(rev - exp, 2),
+            "subscription_mrr": round(mrr, 2),
+            "marketing_leads_generated": camp_leads,
+            "projects_completed": proj_done,
+            "projects_total": proj_all,
+        }
+    finally:
+        conn.close()
+
+
+# ── 12. Document Management (Real Upload & Download) ──────────────────────────
+@app.post("/api/documents/upload", status_code=201)
+async def upload_document(
+    file: UploadFile = File(...),
+    folder: str = Form(default="General"),
+    customer_id: Optional[int] = Form(default=None),
+    project_id: Optional[int] = Form(default=None),
+    user: dict = Depends(require_perm("documents:write")),
+):
+    content = await file.read()
+    ok_file, err_file = security.validate_file_upload(file.filename or "", content)
+    if not ok_file:
+        raise HTTPException(status_code=400, detail=err_file)
+    ok_scan, err_scan = STORAGE_SVC.scanner.scan_bytes(content, file.filename or "upload")
+    if not ok_scan:
+        raise HTTPException(status_code=400, detail=err_scan)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds 10 MB limit")
+    safe_name = sanitize_filename(file.filename or "upload.bin")
+    org_dir = UPLOAD_ROOT / f"org_{user['org_id']}"
+    org_dir.mkdir(parents=True, exist_ok=True)
+    disk_name = f"{secrets.token_hex(8)}_{safe_name}"
+    dest = org_dir / disk_name
+    dest.write_bytes(content)
+
+    conn = get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO documents (org_id, folder, filename, stored_path, mime_type, size_bytes, customer_id, project_id, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (user["org_id"], sanitize_text(folder), safe_name, str(dest), file.content_type or "application/octet-stream", len(content), customer_id, project_id, user["email"], utc_now()),
+        )
+        write_audit(conn, user["org_id"], user["email"], "DOCUMENT_UPLOADED", f"{folder}/{safe_name}")
+        conn.commit()
+        return dict(conn.execute("SELECT id, folder, filename, mime_type, size_bytes, customer_id, project_id, uploaded_by, created_at FROM documents WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/documents")
+def list_documents(folder: Optional[str] = None, q: Optional[str] = None, user: dict = Depends(require_perm("documents:read"))):
+    conn = get_conn()
+    try:
+        sql = "SELECT id, folder, filename, mime_type, size_bytes, customer_id, project_id, uploaded_by, created_at FROM documents WHERE org_id = ?"
+        params: list = [user["org_id"]]
+        if folder:
+            sql += " AND folder = ?"
+            params.append(folder)
+        if q:
+            sql += " AND LOWER(filename) LIKE ?"
+            params.append(f"%{q.lower()}%")
+        sql += " ORDER BY id DESC"
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.get("/api/documents/{doc_id}/download")
+def download_document(doc_id: int, user: dict = Depends(require_perm("documents:read"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM documents WHERE id = ? AND org_id = ?", (doc_id, user["org_id"])).fetchone()
+        if not row or not Path(row["stored_path"]).exists():
+            raise HTTPException(status_code=404, detail="Document not found")
+        return FileResponse(row["stored_path"], filename=row["filename"], media_type=row["mime_type"])
+    finally:
+        conn.close()
+
+
+# ── 13. Team Management, Notifications, Settings & Audit Logs ─────────────────
+@app.get("/api/team")
+def list_team(user: dict = Depends(require_perm("team:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT id, full_name, email, role, department, is_active, created_at FROM users WHERE org_id = ? ORDER BY id ASC", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.post("/api/team/invite", status_code=201)
+def invite_team(payload: TeamInviteCreate, user: dict = Depends(require_perm("team:write"))):
+    email = payload.email.strip().lower()
+    conn = get_conn()
+    try:
+        if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            raise HTTPException(status_code=409, detail="Email already registered")
+        cur = conn.execute(
+            "INSERT INTO users (org_id, full_name, email, password_hash, role, department, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+            (user["org_id"], sanitize_text(payload.full_name), email, hash_password(payload.password), payload.role, sanitize_text(payload.department), utc_now()),
+        )
+        write_audit(conn, user["org_id"], user["email"], "TEAM_INVITED", f"{email} ({payload.role})")
+        conn.commit()
+        return {"id": cur.lastrowid, "full_name": payload.full_name, "email": email, "role": payload.role, "department": payload.department}
+    finally:
+        conn.close()
+
+
+@app.get("/api/notifications")
+def list_notifications(user: dict = Depends(require_perm("notifications:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM notifications WHERE org_id = ? ORDER BY id DESC LIMIT 40", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.patch("/api/notifications/{notif_id}/read")
+def mark_notification_read(notif_id: int, user: dict = Depends(require_perm("notifications:read"))):
+    conn = get_conn()
+    try:
+        conn.execute("UPDATE notifications SET is_read = 1 WHERE id = ? AND org_id = ?", (notif_id, user["org_id"]))
+        conn.commit()
+        return {"id": notif_id, "is_read": True}
+    finally:
+        conn.close()
+
+
+@app.patch("/api/settings")
+def update_settings(payload: SettingsUpdate, user: dict = Depends(require_perm("settings:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM organisations WHERE id = ?", (user["org_id"],)).fetchone()
+        conn.execute(
+            "UPDATE organisations SET name = ?, currency = ?, timezone = ?, theme = ? WHERE id = ?",
+            (
+                sanitize_text(payload.org_name) if payload.org_name else row["name"],
+                payload.currency.upper() if payload.currency else row["currency"],
+                sanitize_text(payload.timezone) if payload.timezone else row["timezone"],
+                payload.theme if payload.theme in ("dark", "light") else row["theme"],
+                user["org_id"],
+            ),
+        )
+        write_audit(conn, user["org_id"], user["email"], "SETTINGS_UPDATED", "Updated organisation settings")
+        conn.commit()
+        return dict(conn.execute("SELECT id, name, slug, currency, timezone, theme, plan FROM organisations WHERE id = ?", (user["org_id"],)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/audit-logs")
+def get_audit_logs(user: dict = Depends(require_perm("audit:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM audit_logs WHERE org_id = ? ORDER BY id DESC LIMIT 100", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+# ── 14. Customer Support Centre (Merged & Upgraded from v2) ──────────────────
+class TicketCreateV4(BaseModel):
+    customer_name: str = Field(..., min_length=2)
+    category: str = "Technical"
+    priority: str = Field(default="MEDIUM", pattern="^(LOW|MEDIUM|HIGH|URGENT)$")
+    subject: str = Field(..., min_length=3)
+    description: str = ""
+    assignee_email: str = ""
+
+
+class TicketUpdateV4(BaseModel):
+    status: Optional[str] = Field(default=None, pattern="^(OPEN|IN_PROGRESS|RESOLVED|CLOSED)$")
+    priority: Optional[str] = None
+    assignee_email: Optional[str] = None
+
+
+@app.post("/api/support/tickets", status_code=201)
+def create_support_ticket(payload: TicketCreateV4, user: dict = Depends(require_perm("support:write"))):
+    conn = get_conn()
+    try:
+        cnt = conn.execute("SELECT COUNT(*) FROM support_tickets WHERE org_id = ?", (user["org_id"],)).fetchone()[0] + 1
+        tno = f"TKT-{cnt:04d}"
+        ai_sug = f"Suggested reply to {payload.customer_name}: Thank you for reporting '{payload.subject}'. Our team has logged ticket {tno} ({payload.priority} priority) and will share an update shortly."
+        cur = conn.execute(
+            "INSERT INTO support_tickets (org_id, ticket_number, customer_name, category, priority, status, subject, description, assignee_email, ai_suggestion, created_at) VALUES (?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?)",
+            (user["org_id"], tno, sanitize_text(payload.customer_name), sanitize_text(payload.category), payload.priority, sanitize_text(payload.subject), sanitize_text(payload.description), sanitize_text(payload.assignee_email or user["email"]), ai_sug, utc_now()),
+        )
+        push_notification(conn, user["org_id"], "SUPPORT", f"New {payload.priority} ticket {tno}: {payload.subject}")
+        write_audit(conn, user["org_id"], user["email"], "TICKET_CREATED", f"{tno}: {payload.subject}")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM support_tickets WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+@app.get("/api/support/tickets")
+def list_support_tickets(limit: int = 50, offset: int = 0, user: dict = Depends(require_perm("support:read"))):
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM support_tickets WHERE org_id = ? ORDER BY id DESC LIMIT ? OFFSET ?", (user["org_id"], min(limit, 200), max(offset, 0))).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.patch("/api/support/tickets/{ticket_id}")
+def update_support_ticket(ticket_id: int, payload: TicketUpdateV4, user: dict = Depends(require_perm("support:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT * FROM support_tickets WHERE id = ? AND org_id = ?", (ticket_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Ticket not found")
+        conn.execute(
+            "UPDATE support_tickets SET status = ?, priority = ?, assignee_email = ? WHERE id = ? AND org_id = ?",
+            (payload.status or row["status"], payload.priority or row["priority"], sanitize_text(payload.assignee_email) if payload.assignee_email is not None else row["assignee_email"], ticket_id, user["org_id"]),
+        )
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM support_tickets WHERE id = ?", (ticket_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+# ── 15. Security Hardening: TOTP 2FA, Password Recovery & Login History ───────
+class Verify2FARequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=8)
+
+
+class PasswordResetReq(BaseModel):
+    email: str = Field(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class PasswordResetConfirm(BaseModel):
+    reset_token: str = Field(..., min_length=16)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+@app.post("/api/auth/2fa/setup")
+def setup_2fa(user: dict = Depends(get_current_user)):
+    secret = generate_totp_secret()
+    conn = get_conn()
+    try:
+        conn.execute("UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?", (secret, user["id"]))
+        conn.commit()
+        uri = f"otpauth://totp/PravyaSystemsOS:{user['email']}?secret={secret}&issuer=PravyaSystemsOS"
+        return {"secret": secret, "otpauth_uri": uri, "status": "pending_verification"}
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/2fa/verify")
+def confirm_2fa(payload: Verify2FARequest, user: dict = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT totp_secret FROM users WHERE id = ?", (user["id"],)).fetchone()
+        if not row or not row["totp_secret"] or not verify_totp(row["totp_secret"], payload.code):
+            raise HTTPException(status_code=400, detail="Invalid 2FA verification code")
+        conn.execute("UPDATE users SET totp_enabled = 1 WHERE id = ?", (user["id"],))
+        push_notification(conn, user["org_id"], "SECURITY", "Two-Factor Authentication (2FA) enabled on your account.")
+        write_audit(conn, user["org_id"], user["email"], "2FA_ENABLED", "TOTP 2FA activated")
+        conn.commit()
+        return {"totp_enabled": True}
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/password-reset/request")
+def request_password_reset(payload: PasswordResetReq):
+    import hashlib, time
+    email = payload.email.strip().lower()
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id, org_id FROM users WHERE email = ?", (email,)).fetchone()
+        # Never leak whether email exists; return token only in local dev/test when PRAVYA_DEV_EXPOSE_RESET=1
+        dev_token = None
+        if row:
+            raw_tok = secrets.token_urlsafe(24)
+            tok_hash = hashlib.sha256(raw_tok.encode()).hexdigest()
+            conn.execute("INSERT OR REPLACE INTO password_reset_tokens (token_hash, user_id, exp) VALUES (?, ?, ?)", (tok_hash, row["id"], int(time.time()) + 900))
+            write_audit(conn, row["org_id"], email, "PASSWORD_RESET_REQUESTED", "15-min reset token issued")
+            conn.commit()
+            if os.environ.get("PRAVYA_DEV_EXPOSE_RESET") == "1":
+                dev_token = raw_tok
+        res = {"status": "If that account exists, a password recovery link has been issued."}
+        if dev_token:
+            res["dev_reset_token"] = dev_token
+        return res
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/password-reset/confirm")
+def confirm_password_reset(payload: PasswordResetConfirm):
+    import hashlib, time
+    tok_hash = hashlib.sha256(payload.reset_token.encode()).hexdigest()
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT user_id, exp FROM password_reset_tokens WHERE token_hash = ?", (tok_hash,)).fetchone()
+        if not row or int(row["exp"]) < int(time.time()):
+            raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(payload.new_password), row["user_id"]))
+        conn.execute("DELETE FROM password_reset_tokens WHERE token_hash = ?", (tok_hash,))
+        conn.commit()
+        return {"status": "password_updated"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/security/login-history")
+def get_login_history(user: dict = Depends(require_perm("audit:read"))):
+    conn = get_conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM login_history WHERE org_id = ? ORDER BY id DESC LIMIT 50", (user["org_id"],)).fetchall()]
+    finally:
+        conn.close()
+
+
+@app.post("/api/workflows/{wf_id}/retry")
+def retry_workflow(wf_id: int, user: dict = Depends(require_perm("automation:write"))):
+    return trigger_workflow(wf_id, user)
+
+
+# =====================================================================
+# NEXORA OS v5.0 ENTERPRISE ENDPOINTS
+# =====================================================================
+
+class BrandUpdateReq(BaseModel):
+    brand_name: str = Field(min_length=2, max_length=60)
+    tagline: str = Field(default="Unified Business Operating System", max_length=120)
+    primary_accent: str = Field(default="#7c5cff", max_length=20)
+    support_email: str = Field(default="support@nexora-os.local", max_length=120)
+    default_language: str = Field(default="en", pattern="^(en|hi)$")
+
+
+class AgentChatReq(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+class RecoveryVerifyReq(BaseModel):
+    recovery_code: str = Field(min_length=6, max_length=20)
+
+
+class EmailVerifyConfirmReq(BaseModel):
+    token: str = Field(min_length=8, max_length=128)
+
+
+class CheckoutReq(BaseModel):
+    plan_id: str = Field(default="growth")
+    provider: str = Field(default="razorpay", pattern="^(razorpay|stripe)$")
+
+
+def _load_default_brand() -> dict[str, Any]:
+    if BRAND_CONFIG_PATH.exists():
+        return json.loads(BRAND_CONFIG_PATH.read_text(encoding="utf-8"))
+    return {"brand_name": "NEXORA OS", "tagline": "Unified Business Operating System", "version": "6.0.0"}
+
+
+@app.get("/api/v5/status")
+def v5_system_status():
+    return {
+        "status": "ok",
+        "version": "6.0.0",
+        "brand": _load_default_brand()["brand_name"],
+        "db_engine": database.get_db_engine(),
+        "migrations_applied": database.get_applied_migrations(),
+        "storage": STORAGE_SVC.status(),
+        "ai_provider": ai_agents.get_ai_provider_status(),
+        "live_payments_enabled": payments.is_live_payments_enabled(),
+    }
+
+
+@app.get("/api/brand")
+def get_brand_config(user: dict[str, Any] = Depends(get_current_user)):
+    cfg = _load_default_brand()
+    conn = database.get_conn()
+    try:
+        row = conn.execute("SELECT * FROM brand_overrides WHERE org_id = ?", (user["org_id"],)).fetchone()
+        if row:
+            cfg["brand_name"] = row["brand_name"]
+            cfg["tagline"] = row["tagline"]
+            cfg["theme"]["primary_accent"] = row["primary_accent"]
+            cfg["support_email"] = row["support_email"]
+            cfg["default_language"] = row["default_language"]
+    finally:
+        conn.close()
+    return cfg
+
+
+@app.patch("/api/brand")
+def update_brand_config(payload: BrandUpdateReq, user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "settings:write"):
+        raise HTTPException(status_code=403, detail="Only owners/admins can update workspace branding.")
+    conn = database.get_conn()
+    try:
+        now = database.utc_now()
+        exists = conn.execute("SELECT org_id FROM brand_overrides WHERE org_id = ?", (user["org_id"],)).fetchone()
+        if exists:
+            conn.execute(
+                "UPDATE brand_overrides SET brand_name=?, tagline=?, primary_accent=?, support_email=?, default_language=?, updated_at=? WHERE org_id=?",
+                (
+                    security.sanitize_text(payload.brand_name),
+                    security.sanitize_text(payload.tagline),
+                    security.sanitize_text(payload.primary_accent),
+                    security.sanitize_text(payload.support_email),
+                    payload.default_language,
+                    now,
+                    user["org_id"],
+                ),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO brand_overrides (org_id, brand_name, tagline, primary_accent, support_email, default_language, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    user["org_id"],
+                    security.sanitize_text(payload.brand_name),
+                    security.sanitize_text(payload.tagline),
+                    security.sanitize_text(payload.primary_accent),
+                    security.sanitize_text(payload.support_email),
+                    payload.default_language,
+                    now,
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "updated", "brand_name": security.sanitize_text(payload.brand_name), "default_language": payload.default_language}
+
+
+@app.get("/api/ai/agents")
+def list_ai_agents(user: dict[str, Any] = Depends(get_current_user)):
+    agents = []
+    for a in ai_agents.AGENTS_CATALOG.values():
+        allowed = security.has_permission(user["role"], a["required_permission"])
+        agents.append({**a, "accessible_for_user": allowed})
+    return {"agents": agents, "provider": ai_agents.get_ai_provider_status()}
+
+
+@app.post("/api/ai/agents/{agent_id}/chat")
+def chat_with_agent(agent_id: str, payload: AgentChatReq, user: dict[str, Any] = Depends(get_current_user)):
+    if agent_id not in ai_agents.AGENTS_CATALOG:
+        raise HTTPException(status_code=404, detail="Unknown AI agent.")
+    spec = ai_agents.AGENTS_CATALOG[agent_id]
+    if not security.has_permission(user["role"], spec["required_permission"]):
+        raise HTTPException(status_code=403, detail=f"Your role '{user['role']}' does not have permission for {spec['name']}.")
+    can_write = security.has_permission(user["role"], spec["write_permission"])
+    clean_msg = security.sanitize_text(payload.message)
+    conn = database.get_conn()
+    try:
+        now = database.utc_now()
+        conn.execute(
+            "INSERT INTO ai_conversations (org_id, user_id, agent_id, role, message, metadata_json, created_at) VALUES (?, ?, ?, 'user', ?, '{}', ?)",
+            (user["org_id"], user["id"], agent_id, clean_msg, now),
+        )
+        result = ai_agents.run_agent(conn, user["org_id"], user, agent_id, clean_msg, can_write, database.utc_now)
+        conn.execute(
+            "INSERT INTO ai_conversations (org_id, user_id, agent_id, role, message, metadata_json, created_at) VALUES (?, ?, ?, 'assistant', ?, ?, ?)",
+            (user["org_id"], user["id"], agent_id, result["reply"], json.dumps({"actions": result["actions_taken"]}), database.utc_now()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return result
+
+
+@app.get("/api/ai/history")
+def get_ai_history(agent_id: str | None = None, limit: int = 30, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        if agent_id:
+            rows = conn.execute(
+                "SELECT id, agent_id, role, message, created_at FROM ai_conversations WHERE org_id = ? AND user_id = ? AND agent_id = ? ORDER BY id DESC LIMIT ?",
+                (user["org_id"], user["id"], agent_id, min(limit, 100)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, agent_id, role, message, created_at FROM ai_conversations WHERE org_id = ? AND user_id = ? ORDER BY id DESC LIMIT ?",
+                (user["org_id"], user["id"], min(limit, 100)),
+            ).fetchall()
+        return {"messages": [dict(r) for r in reversed(rows)]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/2fa/recovery-codes")
+def generate_2fa_recovery_codes(user: dict[str, Any] = Depends(get_current_user)):
+    codes = security.generate_recovery_codes(8)
+    conn = database.get_conn()
+    try:
+        conn.execute("DELETE FROM twofa_recovery_codes WHERE user_id = ?", (user["id"],))
+        now = database.utc_now()
+        for c in codes:
+            conn.execute(
+                "INSERT INTO twofa_recovery_codes (user_id, code_hash, used, created_at) VALUES (?, ?, 0, ?)",
+                (user["id"], security.hash_token(c), now),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"recovery_codes": codes, "note": "Store these one-time recovery codes safely. They will not be shown again."}
+
+
+@app.post("/api/auth/2fa/verify-recovery")
+def verify_2fa_recovery_code(payload: RecoveryVerifyReq, user: dict[str, Any] = Depends(get_current_user)):
+    h = security.hash_token(payload.recovery_code.upper())
+    conn = database.get_conn()
+    try:
+        row = conn.execute(
+            "SELECT id FROM twofa_recovery_codes WHERE user_id = ? AND code_hash = ? AND used = 0",
+            (user["id"], h),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=400, detail="Invalid or already used recovery code.")
+        conn.execute("UPDATE twofa_recovery_codes SET used = 1, used_at = ? WHERE id = ?", (database.utc_now(), row["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"verified": True, "message": "Recovery code accepted and marked as used."}
+
+
+@app.post("/api/auth/verify-email/request")
+def request_email_verification(user: dict[str, Any] = Depends(get_current_user)):
+    token = secrets.token_urlsafe(24)
+    exp = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)).isoformat()
+    conn = database.get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO email_verifications (user_id, token_hash, expires_at, verified, created_at) VALUES (?, ?, ?, 0, ?)",
+            (user["id"], security.hash_token(token), exp, database.utc_now()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {
+        "status": "verification_token_created",
+        "email": user["email"],
+        "dev_token_preview": token if os.environ.get("NEXORA_ENV", "dev") != "production" else None,
+        "note": "Configure SMTP env vars to deliver verification emails automatically.",
+    }
+
+
+@app.post("/api/auth/verify-email/confirm")
+def confirm_email_verification(payload: EmailVerifyConfirmReq, user: dict[str, Any] = Depends(get_current_user)):
+    h = security.hash_token(payload.token)
+    conn = database.get_conn()
+    try:
+        row = conn.execute(
+            "SELECT id FROM email_verifications WHERE user_id = ? AND token_hash = ? AND verified = 0",
+            (user["id"], h),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=400, detail="Invalid or expired verification token.")
+        conn.execute("UPDATE email_verifications SET verified = 1 WHERE id = ?", (row["id"],))
+        conn.execute("UPDATE users SET email_verified = 1 WHERE id = ?", (user["id"],))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"email_verified": True}
+
+
+@app.get("/api/payments/config")
+def get_payments_config(user: dict[str, Any] = Depends(get_current_user)):
+    return payments.get_payment_config()
+
+
+@app.post("/api/payments/create-checkout")
+def create_payment_checkout(payload: CheckoutReq, user: dict[str, Any] = Depends(get_current_user)):
+    if not payments.is_live_payments_enabled():
+        return {
+            "status": "disabled_pending_approval",
+            "provider": payload.provider,
+            "plan_id": payload.plan_id,
+            "message": "Live payment processing is disabled pending founder approval and gateway credentials.",
+        }
+    return {"status": "ready", "provider": payload.provider, "plan_id": payload.plan_id}
+
+
+@app.get("/api/support/analytics")
+def get_support_analytics(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT priority, status FROM support_tickets WHERE org_id = ?", (user["org_id"],)).fetchall()
+        total = len(rows)
+        resolved = sum(1 for r in rows if str(r["status"]).lower() == "resolved")
+        open_cnt = total - resolved
+        by_priority = {"high": 0, "medium": 0, "low": 0}
+        for r in rows:
+            p = str(r["priority"]).lower() if str(r["priority"]).lower() in by_priority else "medium"
+            by_priority[p] += 1
+        return {
+            "total_tickets": total,
+            "open_tickets": open_cnt,
+            "resolved_tickets": resolved,
+            "resolution_rate_pct": round((resolved / total) * 100, 1) if total else 0.0,
+            "by_priority": by_priority,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/storage/status")
+def get_storage_status(user: dict[str, Any] = Depends(get_current_user)):
+    return STORAGE_SVC.status()
+
+
+@app.get("/api/realtime/events")
+def get_realtime_events_snapshot(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        notifs = conn.execute(
+            "SELECT id, category, message, is_read, created_at FROM notifications WHERE org_id = ? ORDER BY id DESC LIMIT 10",
+            (user["org_id"],),
+        ).fetchall()
+        return {"transport": "websocket_with_polling_fallback", "events": [dict(r) for r in notifs]}
+    finally:
+        conn.close()
+
+
+@app.websocket("/ws/events")
+async def websocket_events(ws: WebSocket, token: str = ""):
+    payload = security.decode_access_token(token) if token else None
+    if not payload:
+        await ws.close(code=4401)
+        return
+    org_id = int(payload["oid"])
+    await REALTIME_HUB.connect(org_id, ws)
+    try:
+        await ws.send_json({"type": "connected", "org_id": org_id, "message": "NEXORA OS real-time channel active."})
+        while True:
+            msg = await ws.receive_text()
+            if msg == "ping":
+                await ws.send_json({"type": "pong", "ts": database.utc_now()})
+    except WebSocketDisconnect:
+        REALTIME_HUB.disconnect(org_id, ws)
+
+
+@app.get("/manifest.json", include_in_schema=False)
+def serve_pwa_manifest():
+    p = Path(__file__).resolve().parent.parent / "frontend" / "manifest.json"
+    if p.exists():
+        return JSONResponse(content=json.loads(p.read_text(encoding="utf-8")))
+    return JSONResponse(content={"name": "NEXORA OS", "short_name": "NEXORA", "start_url": "/", "display": "standalone"})
+
+
+@app.get("/sw.js", include_in_schema=False)
+def serve_service_worker():
+    p = Path(__file__).resolve().parent.parent / "frontend" / "sw.js"
+    code = p.read_text(encoding="utf-8") if p.exists() else "self.addEventListener('install',()=>self.skipWaiting());"
+    return Response(content=code, media_type="application/javascript")
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+def serve_favicon():
+    p = Path(__file__).resolve().parent.parent / "frontend" / "favicon.svg"
+    svg = p.read_text(encoding="utf-8") if p.exists() else "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='#7c5cff'/></svg>"
+    return Response(content=svg, media_type="image/svg+xml")
+
+
+# =====================================================================
+# NEXORA OS v6.0 COMMERCIAL SAAS ENDPOINTS & SERVER-ENFORCED ROUTING
+# =====================================================================
+
+class RegisterV6Req(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
+    company_name: str = Field(min_length=2, max_length=120)
+    industry: str = Field(default="Technology", max_length=80)
+    terms_accepted: bool = Field(default=True)
+
+
+class LoginV6Req(BaseModel):
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=1, max_length=128)
+    remember_me: bool = Field(default=False)
+
+
+class Login2FAVerifyReq(BaseModel):
+    challenge_token: str = Field(min_length=10)
+    code: str = Field(min_length=6, max_length=20)
+    use_recovery: bool = Field(default=False)
+
+
+class CreateOrgReq(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    industry: str = Field(default="Technology", max_length=80)
+
+
+class OnboardingUpdateReq(BaseModel):
+    current_step: int = Field(ge=1, le=9)
+    completed: bool = False
+    industry: str = ""
+    selected_modules: list[str] = Field(default_factory=lambda: ["crm", "leads", "projects", "finance", "ai", "support"])
+
+
+class DashboardLayoutReq(BaseModel):
+    widgets: list[str] = Field(min_length=1, max_length=20)
+
+
+class KBArticleReq(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    category: str = Field(default="General", max_length=60)
+    content: str = Field(min_length=4, max_length=10000)
+
+
+class ContentCalendarReq(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    channel: str = Field(default="LinkedIn", max_length=50)
+    publish_date: str = Field(default="", max_length=32)
+    status: str = Field(default="planned", pattern="^(planned|draft|scheduled|published)$")
+    notes: str = Field(default="", max_length=1000)
+
+
+class SEOTaskReq(BaseModel):
+    keyword: str = Field(min_length=2, max_length=120)
+    target_page: str = Field(default="/", max_length=120)
+    priority: str = Field(default="MEDIUM", pattern="^(LOW|MEDIUM|HIGH)$")
+    status: str = Field(default="todo", pattern="^(todo|in_progress|done)$")
+
+
+class MessageReq(BaseModel):
+    channel: str = Field(default="general", max_length=50)
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class NotifPrefReq(BaseModel):
+    email_alerts: bool = False
+    lead_alerts: bool = True
+    support_alerts: bool = True
+    invoice_reminders: bool = True
+    workflow_alerts: bool = True
+    security_alerts: bool = True
+
+
+class TemplateReq(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    category: str = Field(default="Proposal", max_length=60)
+    body: str = Field(min_length=4, max_length=10000)
+
+
+class PublicContactReq(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    company: str = Field(default="", max_length=120)
+    message: str = Field(min_length=5, max_length=3000)
+
+
+def _serve_frontend_html() -> Response:
+    p = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+    if p.exists():
+        return Response(content=p.read_text(encoding="utf-8"), media_type="text/html")
+    return Response(content="<h1>NEXORA OS v6.0</h1>", media_type="text/html")
+
+
+# Public marketing & auth routes (safe, no private data)
+for _pub_route in [
+    "/about", "/products", "/ai-solutions", "/solutions", "/features",
+    "/pricing", "/industries", "/contact", "/help", "/privacy", "/terms",
+    "/login", "/register", "/forgot-password", "/verify-email", "/2fa"
+]:
+    app.add_api_route(_pub_route, _serve_frontend_html, methods=["GET"], include_in_schema=False)
+
+
+@app.get("/app", include_in_schema=False)
+@app.get("/app/{subpath:path}", include_in_schema=False)
+def serve_private_app_shell(request: Request, subpath: str = ""):
+    """Backend-enforced authentication gate for /app routes.
+    Never serves private app without a valid non-revoked session cookie or Bearer token.
+    """
+    token = request.cookies.get("nexora_session", "")
+    auth_hdr = request.headers.get("authorization", "")
+    if not token and auth_hdr.lower().startswith("bearer "):
+        token = auth_hdr.split(" ", 1)[1].strip()
+    payload = security.decode_access_token(token) if token else None
+    if not payload:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required. Please sign in at /login.", "redirect": "/login"})
+    conn = database.get_conn()
+    try:
+        rev = conn.execute("SELECT jti FROM revoked_tokens WHERE jti = ?", (payload.get("jti", ""),)).fetchone()
+        if rev:
+            return JSONResponse(status_code=401, content={"detail": "Session expired or logged out. Please sign in again.", "redirect": "/login"})
+    finally:
+        conn.close()
+    return _serve_frontend_html()
+
+
+@app.get("/api/v6/status")
+def v6_system_status():
+    return {
+        "status": "ok",
+        "version": "6.0.0",
+        "brand": _load_default_brand()["brand_name"],
+        "db_engine": database.get_db_engine(),
+        "migrations_applied": database.get_applied_migrations(),
+        "google_oauth_configured": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
+        "live_payments_enabled": payments.is_live_payments_enabled(),
+        "storage": STORAGE_SVC.status(),
+        "ai_provider": ai_agents.get_ai_provider_status(),
+    }
+
+
+@app.post("/api/v6/auth/register", status_code=201)
+def register_v6(payload: RegisterV6Req):
+    if not payload.terms_accepted:
+        raise HTTPException(status_code=400, detail="You must accept the Terms and Conditions to register.")
+    if payload.password != payload.confirm_password:
+        raise HTTPException(status_code=400, detail="Password and Confirm Password do not match.")
+    email = payload.email.strip().lower()
+    conn = database.get_conn()
+    try:
+        if conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone():
+            raise HTTPException(status_code=409, detail="An account with this email already exists.")
+        now = database.utc_now()
+        slug = re.sub(r"[^a-z0-9]+", "-", payload.company_name.lower()).strip("-")[:40] + "-" + secrets.token_hex(2)
+        org_cur = conn.execute(
+            "INSERT INTO organisations (name, slug, currency, timezone, theme, plan, status, industry, created_at) VALUES (?, ?, 'INR', 'Asia/Kolkata', 'dark', 'starter', 'active', ?, ?)",
+            (security.sanitize_text(payload.company_name), slug, security.sanitize_text(payload.industry), now),
+        )
+        org_id = org_cur.lastrowid
+        pw_hash = security.hash_password(payload.password)
+        u_cur = conn.execute(
+            "INSERT INTO users (org_id, full_name, email, password_hash, role, department, is_active, totp_enabled, email_verified, created_at) VALUES (?, ?, ?, ?, 'owner', 'Executive', 1, 0, 0, ?)",
+            (org_id, security.sanitize_text(payload.full_name), email, pw_hash, now),
+        )
+        user_id = u_cur.lastrowid
+        conn.execute(
+            "INSERT INTO org_memberships (user_id, org_id, role, created_at) VALUES (?, ?, 'owner', ?)",
+            (user_id, org_id, now),
+        )
+        conn.execute(
+            "INSERT INTO onboarding_state (org_id, current_step, completed, industry, updated_at) VALUES (?, 1, 0, ?, ?)",
+            (org_id, security.sanitize_text(payload.industry), now),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    token, jti, exp = security.create_access_token(user_id, org_id, email, "owner")
+    resp = JSONResponse(
+        status_code=201,
+        content={
+            "access_token": token,
+            "token_type": "bearer",
+            "user": {"id": user_id, "org_id": org_id, "org_name": payload.company_name, "org_slug": slug, "full_name": payload.full_name, "email": email, "role": "owner", "industry": payload.industry},
+            "onboarding_required": True,
+        },
+    )
+    resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=7200)
+    return resp
+
+
+@app.post("/api/v6/auth/login")
+def login_v6(payload: LoginV6Req, request: Request):
+    email = payload.email.strip().lower()
+    conn = database.get_conn()
+    try:
+        user = conn.execute("SELECT * FROM users WHERE email = ? AND is_active = 1", (email,)).fetchone()
+        if not user or not security.verify_password(payload.password, user["password_hash"]):
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+        org = conn.execute("SELECT name, slug, industry FROM organisations WHERE id = ?", (user["org_id"],)).fetchone()
+        conn.execute(
+            "INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, ?, 'SUCCESS', ?)",
+            (user["org_id"], email, request.client.host if request.client else "unknown", database.utc_now()),
+        )
+        conn.commit()
+        if user["totp_enabled"]:
+            ch_token, _, _ = security.create_access_token(user["id"], user["org_id"], email, "2fa_pending")
+            return {"requires_2fa": True, "challenge_token": ch_token, "message": "Enter your 6-digit authenticator code or a one-time recovery code."}
+        token, _, _ = security.create_access_token(user["id"], user["org_id"], email, user["role"])
+        max_age = 86400 * 14 if payload.remember_me else 7200
+        resp = JSONResponse(content={
+            "requires_2fa": False,
+            "access_token": token,
+            "token_type": "bearer",
+            "user": {"id": user["id"], "org_id": user["org_id"], "org_name": org["name"] if org else "", "full_name": user["full_name"], "email": email, "role": user["role"], "email_verified": bool(user["email_verified"])},
+        })
+        resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=max_age)
+        return resp
+    finally:
+        conn.close()
+
+
+@app.post("/api/v6/auth/login/2fa")
+def login_v6_2fa(payload: Login2FAVerifyReq):
+    ch = security.decode_access_token(payload.challenge_token)
+    if not ch or ch.get("role") != "2fa_pending":
+        raise HTTPException(status_code=401, detail="Invalid or expired 2FA challenge.")
+    uid = int(ch["sub"])
+    conn = database.get_conn()
+    try:
+        user = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found.")
+        if payload.use_recovery:
+            h = security.hash_token(payload.code.upper())
+            row = conn.execute("SELECT id FROM twofa_recovery_codes WHERE user_id = ? AND code_hash = ? AND used = 0", (uid, h)).fetchone()
+            if not row:
+                raise HTTPException(status_code=400, detail="Invalid or already used recovery code.")
+            conn.execute("UPDATE twofa_recovery_codes SET used = 1, used_at = ? WHERE id = ?", (database.utc_now(), row["id"]))
+            conn.commit()
+        else:
+            if not user["totp_secret"] or not security.verify_totp(user["totp_secret"], payload.code):
+                raise HTTPException(status_code=400, detail="Invalid 6-digit TOTP code.")
+        token, _, _ = security.create_access_token(user["id"], user["org_id"], user["email"], user["role"])
+        resp = JSONResponse(content={"access_token": token, "token_type": "bearer", "verified_2fa": True})
+        resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=7200)
+        return resp
+    finally:
+        conn.close()
+
+
+@app.get("/api/orgs/mine")
+def list_my_orgs(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute(
+            """SELECT o.id, o.name, o.slug, o.plan, o.industry, m.role
+               FROM org_memberships m JOIN organisations o ON o.id = m.org_id
+               WHERE m.user_id = ? ORDER BY o.id""",
+            (user["id"],),
+        ).fetchall()
+        if not rows:
+            org = conn.execute("SELECT id, name, slug, plan, industry FROM organisations WHERE id = ?", (user["org_id"],)).fetchone()
+            return {"active_org_id": user["org_id"], "organisations": [{**dict(org), "role": user["role"]}] if org else []}
+        return {"active_org_id": user["org_id"], "organisations": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/orgs/create", status_code=201)
+def create_additional_org(payload: CreateOrgReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        now = database.utc_now()
+        slug = re.sub(r"[^a-z0-9]+", "-", payload.name.lower()).strip("-")[:40] + "-" + secrets.token_hex(2)
+        cur = conn.execute(
+            "INSERT INTO organisations (name, slug, currency, timezone, theme, plan, status, industry, created_at) VALUES (?, ?, 'INR', 'Asia/Kolkata', 'dark', 'starter', 'active', ?, ?)",
+            (security.sanitize_text(payload.name), slug, security.sanitize_text(payload.industry), now),
+        )
+        new_oid = cur.lastrowid
+        conn.execute("INSERT INTO org_memberships (user_id, org_id, role, created_at) VALUES (?, ?, 'owner', ?)", (user["id"], new_oid, now))
+        conn.execute("INSERT INTO onboarding_state (org_id, current_step, completed, industry, updated_at) VALUES (?, 1, 0, ?, ?)", (new_oid, security.sanitize_text(payload.industry), now))
+        conn.commit()
+        return {"id": new_oid, "name": payload.name, "slug": slug, "role": "owner"}
+    finally:
+        conn.close()
+
+
+@app.post("/api/orgs/switch/{org_id}")
+def switch_active_org(org_id: int, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        mem = conn.execute("SELECT role FROM org_memberships WHERE user_id = ? AND org_id = ?", (user["id"], org_id)).fetchone()
+        if not mem:
+            raise HTTPException(status_code=403, detail="You do not belong to the requested organisation.")
+        conn.execute("UPDATE users SET org_id = ?, role = ? WHERE id = ?", (org_id, mem["role"], user["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+    token, _, _ = security.create_access_token(user["id"], org_id, user["email"], mem["role"])
+    resp = JSONResponse(content={"status": "switched", "active_org_id": org_id, "role": mem["role"], "access_token": token})
+    resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=7200)
+    return resp
+
+
+@app.get("/api/onboarding")
+def get_onboarding(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        row = conn.execute("SELECT * FROM onboarding_state WHERE org_id = ?", (user["org_id"],)).fetchone()
+        if not row:
+            return {"current_step": 1, "completed": False, "industry": "", "selected_modules": ["crm", "leads", "projects", "finance", "ai", "support"]}
+        return {"current_step": row["current_step"], "completed": bool(row["completed"]), "industry": row["industry"], "selected_modules": json.loads(row["selected_modules_json"] or "[]")}
+    finally:
+        conn.close()
+
+
+@app.patch("/api/onboarding")
+def update_onboarding(payload: OnboardingUpdateReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        now = database.utc_now()
+        exists = conn.execute("SELECT org_id FROM onboarding_state WHERE org_id = ?", (user["org_id"],)).fetchone()
+        if exists:
+            conn.execute(
+                "UPDATE onboarding_state SET current_step=?, completed=?, industry=?, selected_modules_json=?, updated_at=? WHERE org_id=?",
+                (payload.current_step, int(payload.completed), security.sanitize_text(payload.industry), json.dumps(payload.selected_modules), now, user["org_id"]),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO onboarding_state (org_id, current_step, completed, industry, selected_modules_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (user["org_id"], payload.current_step, int(payload.completed), security.sanitize_text(payload.industry), json.dumps(payload.selected_modules), now),
+            )
+        conn.commit()
+        return {"status": "saved", "current_step": payload.current_step, "completed": payload.completed}
+    finally:
+        conn.close()
+
+
+@app.get("/api/dashboard/layout")
+def get_dashboard_layout(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        row = conn.execute("SELECT widgets_json FROM dashboard_layouts WHERE user_id = ?", (user["id"],)).fetchone()
+        default_w = ["kpi_overview", "revenue_chart", "pipeline_funnel", "recent_activity", "upcoming_tasks", "support_health"]
+        return {"widgets": json.loads(row["widgets_json"]) if row else default_w}
+    finally:
+        conn.close()
+
+
+@app.patch("/api/dashboard/layout")
+def save_dashboard_layout(payload: DashboardLayoutReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        now = database.utc_now()
+        exists = conn.execute("SELECT user_id FROM dashboard_layouts WHERE user_id = ?", (user["id"],)).fetchone()
+        if exists:
+            conn.execute("UPDATE dashboard_layouts SET widgets_json=?, updated_at=? WHERE user_id=?", (json.dumps(payload.widgets), now, user["id"]))
+        else:
+            conn.execute("INSERT INTO dashboard_layouts (user_id, widgets_json, updated_at) VALUES (?, ?, ?)", (user["id"], json.dumps(payload.widgets), now))
+        conn.commit()
+        return {"status": "saved", "widgets": payload.widgets}
+    finally:
+        conn.close()
+
+
+@app.get("/api/knowledge-base")
+def list_kb_articles(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM knowledge_base_articles WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/knowledge-base", status_code=201)
+def create_kb_article(payload: KBArticleReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO knowledge_base_articles (org_id, title, category, content, author_email, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user["org_id"], security.sanitize_text(payload.title), security.sanitize_text(payload.category), security.sanitize_text(payload.content), user["email"], database.utc_now()),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "title": payload.title, "category": payload.category}
+    finally:
+        conn.close()
+
+
+@app.get("/api/marketing/content-calendar")
+def list_content_calendar(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM content_calendar WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/marketing/content-calendar", status_code=201)
+def create_content_item(payload: ContentCalendarReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO content_calendar (org_id, title, channel, publish_date, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user["org_id"], security.sanitize_text(payload.title), security.sanitize_text(payload.channel), security.sanitize_text(payload.publish_date), payload.status, security.sanitize_text(payload.notes), database.utc_now()),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "title": payload.title, "channel": payload.channel}
+    finally:
+        conn.close()
+
+
+@app.get("/api/marketing/seo")
+def list_seo_tasks(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM seo_tasks WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/marketing/seo", status_code=201)
+def create_seo_task(payload: SEOTaskReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO seo_tasks (org_id, keyword, target_page, priority, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user["org_id"], security.sanitize_text(payload.keyword), security.sanitize_text(payload.target_page), payload.priority, payload.status, database.utc_now()),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "keyword": payload.keyword}
+    finally:
+        conn.close()
+
+
+@app.get("/api/messages")
+def list_messages(channel: str = "general", user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM internal_messages WHERE org_id = ? AND channel = ? ORDER BY id DESC LIMIT 50", (user["org_id"], channel)).fetchall()
+        return [dict(r) for r in reversed(rows)]
+    finally:
+        conn.close()
+
+
+@app.post("/api/messages", status_code=201)
+def post_message(payload: MessageReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO internal_messages (org_id, sender_email, channel, body, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user["org_id"], user["email"], security.sanitize_text(payload.channel), security.sanitize_text(payload.body), database.utc_now()),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "channel": payload.channel, "body": payload.body}
+    finally:
+        conn.close()
+
+
+@app.get("/api/notifications/preferences")
+def get_notif_prefs(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        row = conn.execute("SELECT * FROM notification_preferences WHERE user_id = ?", (user["id"],)).fetchone()
+        if not row:
+            return {"email_alerts": False, "lead_alerts": True, "support_alerts": True, "invoice_reminders": True, "workflow_alerts": True, "security_alerts": True}
+        return {k: bool(row[k]) for k in ["email_alerts", "lead_alerts", "support_alerts", "invoice_reminders", "workflow_alerts", "security_alerts"]}
+    finally:
+        conn.close()
+
+
+@app.patch("/api/notifications/preferences")
+def update_notif_prefs(payload: NotifPrefReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        now = database.utc_now()
+        exists = conn.execute("SELECT user_id FROM notification_preferences WHERE user_id = ?", (user["id"],)).fetchone()
+        vals = (int(payload.email_alerts), int(payload.lead_alerts), int(payload.support_alerts), int(payload.invoice_reminders), int(payload.workflow_alerts), int(payload.security_alerts), now, user["id"])
+        if exists:
+            conn.execute("UPDATE notification_preferences SET email_alerts=?, lead_alerts=?, support_alerts=?, invoice_reminders=?, workflow_alerts=?, security_alerts=?, updated_at=? WHERE user_id=?", vals)
+        else:
+            conn.execute("INSERT INTO notification_preferences (email_alerts, lead_alerts, support_alerts, invoice_reminders, workflow_alerts, security_alerts, updated_at, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", vals)
+        conn.commit()
+        return {"status": "updated"}
+    finally:
+        conn.close()
+
+
+@app.get("/api/templates")
+def list_templates(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM resource_templates WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/templates", status_code=201)
+def create_template(payload: TemplateReq, user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO resource_templates (org_id, name, category, body, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user["org_id"], security.sanitize_text(payload.name), security.sanitize_text(payload.category), security.sanitize_text(payload.body), database.utc_now()),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "name": payload.name}
+    finally:
+        conn.close()
+
+
+@app.post("/api/public/contact", status_code=201)
+def submit_public_contact(payload: PublicContactReq):
+    conn = database.get_conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO public_contact_submissions (full_name, email, company, message, created_at) VALUES (?, ?, ?, ?, ?)",
+            (security.sanitize_text(payload.full_name), payload.email.strip().lower(), security.sanitize_text(payload.company), security.sanitize_text(payload.message), database.utc_now()),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "status": "received", "message": "Thank you. Your enquiry has been recorded."}
+    finally:
+        conn.close()
+
+
+@app.get("/api/search")
+def universal_search(q: str = "", user: dict[str, Any] = Depends(get_current_user)):
+    term = f"%{q.strip()}%"
+    if not q.strip():
+        return {"customers": [], "leads": [], "projects": [], "tasks": [], "tickets": [], "articles": []}
+    oid = user["org_id"]
+    conn = database.get_conn()
+    try:
+        return {
+            "customers": [dict(r) for r in conn.execute("SELECT id, name, company FROM customers WHERE org_id=? AND (name LIKE ? OR company LIKE ?) LIMIT 10", (oid, term, term)).fetchall()],
+            "leads": [dict(r) for r in conn.execute("SELECT id, name, company, status FROM leads WHERE org_id=? AND (name LIKE ? OR company LIKE ?) LIMIT 10", (oid, term, term)).fetchall()],
+            "projects": [dict(r) for r in conn.execute("SELECT id, name, status FROM projects WHERE org_id=? AND name LIKE ? LIMIT 10", (oid, term)).fetchall()],
+            "tasks": [dict(r) for r in conn.execute("SELECT id, title, status FROM tasks WHERE org_id=? AND title LIKE ? LIMIT 10", (oid, term)).fetchall()],
+            "tickets": [dict(r) for r in conn.execute("SELECT id, subject, status FROM support_tickets WHERE org_id=? AND subject LIKE ? LIMIT 10", (oid, term)).fetchall()],
+            "articles": [dict(r) for r in conn.execute("SELECT id, title, category FROM knowledge_base_articles WHERE org_id=? AND title LIKE ? LIMIT 10", (oid, term)).fetchall()],
+        }
+    finally:
+        conn.close()

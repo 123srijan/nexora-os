@@ -1,0 +1,105 @@
+{
+  "name": "Pravya_02_Uncontacted_Lead_FollowUp_Reminder",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Every 2 Hours Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Read CRM Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "read",
+        "sheetName": "Leads"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Filter Pending Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return items.filter(i => i.json.status === 'NEW');"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Send Internal Staff Reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ],
+      "parameters": {
+        "subject": "Pending Lead Follow-Up Reminder",
+        "text": "Follow up with {{$json.name}} ({{$json.contact}})."
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 Hours Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read CRM Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CRM Sheet": {
+      "main": [
+        [
+          {
+            "node": "Filter Pending Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Pending Leads": {
+      "main": [
+        [
+          {
+            "node": "Send Internal Staff Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

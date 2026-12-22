@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nexora_os}
+      POSTGRES_USER: ${POSTGRES_USER:-nexora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - nexora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexora} -d ${POSTGRES_DB:-nexora_os}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nexora}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nexora_os}
+      NEXORA_JWT_SECRET: ${NEXORA_JWT_SECRET:?Set NEXORA_JWT_SECRET in .env}
+      NEXORA_STORAGE_BACKEND: ${NEXORA_STORAGE_BACKEND:-local_volume}
+      NEXORA_LIVE_PAYMENTS_ENABLED: ${NEXORA_LIVE_PAYMENTS_ENABLED:-false}
+      NEXORA_AI_PROVIDER: ${NEXORA_AI_PROVIDER:-local_grounded}
+      NEXORA_AI_API_KEY: ${NEXORA_AI_API_KEY:-}
+    volumes:
+      - nexora_uploads:/app/backend/uploads
+    command: >
+      sh -c "python3 backend/migrations/migrate.py &&
+             uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000 --workers 2"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen("http://localhost:8000/api/v5/status")'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:?Set N8N_PASSWORD in .env}
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  nexora_pgdata:
+  nexora_uploads:
+  caddy_data:
+  caddy_config:
+  n8n_data:
