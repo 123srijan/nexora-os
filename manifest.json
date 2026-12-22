@@ -1,0 +1,17 @@
+{
+  "name": "NEXORA OS v6.0 \u2014 Unified Business Operating System",
+  "short_name": "NEXORA OS",
+  "description": "Commercial All-in-One SaaS Business OS with Public Website, Enforced Auth, 6 AI Agents, CRM, Projects, Finance, Marketing, and Automation.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060811",
+  "theme_color": "#7c5cff",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

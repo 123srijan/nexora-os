@@ -1,0 +1,105 @@
+{
+  "name": "Pravya_03_Daily_Owner_MIS_Digest",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Daily 8 PM IST Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Fetch LeadPulse MIS API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        450,
+        300
+      ],
+      "parameters": {
+        "url": "http://localhost:8000/api/analytics/summary",
+        "method": "GET"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Format Owner Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const d = $json;\nreturn [{ json: { summary_text: `Daily MIS: ${d.total_leads} total leads | Hot: ${d.by_tier?.HOT || 0} | Conversion: ${d.conversion_rate_pct}%` } }];"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Email Owner Digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ],
+      "parameters": {
+        "subject": "Daily Owner MIS Digest \u2014 Pravya Systems",
+        "text": "={{$json.summary_text}}"
+      }
+    }
+  ],
+  "connections": {
+    "Daily 8 PM IST Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch LeadPulse MIS API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch LeadPulse MIS API": {
+      "main": [
+        [
+          {
+            "node": "Format Owner Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Owner Digest": {
+      "main": [
+        [
+          {
+            "node": "Email Owner Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

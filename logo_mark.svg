@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Pravya Systems Logo">
+  <defs>
+    <linearGradient id="pravyaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="24" fill="#0F172A"/>
+  <path d="M34 90V30H64C79 30 88 39 88 52C88 65 79 74 64 74H48V90H34ZM48 61H63C70 61 74 57 74 52C74 47 70 43 63 43H48V61Z" fill="url(#pravyaGrad)"/>
+  <circle cx="84" cy="84" r="7" fill="#0D9488"/>
+</svg>

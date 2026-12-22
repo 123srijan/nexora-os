@@ -1,18 +1,5 @@
-# NEXORA OS v5.0
+# NEXORA OS v6.0 — Complete Commercial SaaS Business Operating System
 
-Unified business operating system with a FastAPI backend, responsive web frontend, SQLite/PostgreSQL support, authentication, role-based access control, and automation workflows.
-                         or
-NEXORA OS is an ERP SaaS Platform — a business management system that combines CRM, finance, projects, AI agents, support, automation, and security in one platform.
-## Deploy on Render
-
-This repository includes `render.yaml`. In Render, choose **New + → Blueprint** (or create a Web Service from this repository) and review the configuration before deploying.
-
-- Runtime: Python
-- Link: https://nexora-os-qqx5.onrender.com
-- Build: `pip install -r backend/requirements.txt`
-- Start: `uvicorn main:app --app-dir backend --host 0.0.0.0 --port $PORT`
-- Health check: `/api/health`
-
-Set a persistent PostgreSQL `DATABASE_URL` before using the application for real business data. The default SQLite database on an ephemeral host filesystem is not durable. Configure persistent object storage or a persistent disk for uploaded documents before production use.
-
-Never commit `.env` files, passwords, API keys, or production credentials.
+- **Public Website (12 pages)** + **Animated Auth Suite (5 pages)** + **9-Step Guided Onboarding** + **Authenticated Customer Workspace (12 nav groups, 44 views)**.
+- **Backend**: FastAPI + Strict Production PostgreSQL (`DATABASE_URL`, no silent SQLite fallback) + 3 Versioned Migrations + Multi-Org Switching + 5-Tier RBAC + Enforced 2FA Login + 6 Specialized AI Agents + WebSockets + PWA.
+- **Deploy**: Ready for Render (`render.yaml`) and Oracle Cloud Always Free (`infra/docker-compose.yml` + `Caddyfile`).

@@ -1,0 +1,116 @@
+{
+  "trial_policy": {
+    "trial_days": 30,
+    "scope": "per_workspace",
+    "payment_method_required": false,
+    "auto_charge_on_expiry": false,
+    "delete_data_on_expiry": false,
+    "reminder_days_before_expiry": 7,
+    "post_trial_fallback_plan": "starter"
+  },
+  "currencies": [
+    "INR",
+    "USD"
+  ],
+  "default_currency": "INR",
+  "recommended_provider_india": {
+    "provider": "razorpay",
+    "rationale": "Supports Indian UPI, RuPay/Visa/Mastercard, NetBanking, eMandates, and GST-compliant invoices for India-based businesses.",
+    "live_enabled_by_default": false,
+    "required_setup": [
+      "Verified Indian business entity & Razorpay merchant KYC approval",
+      "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET in deployment secrets",
+      "Explicit owner approval to set NEXORA_LIVE_PAYMENTS_ENABLED=true"
+    ]
+  },
+  "plans": [
+    {
+      "id": "starter",
+      "name": "Starter",
+      "tagline": "For solo founders & small teams getting organized",
+      "available_now": true,
+      "monthly_inr": 0,
+      "yearly_inr": 0,
+      "monthly_usd": 0,
+      "yearly_usd": 0,
+      "limits": {
+        "max_members": 3,
+        "max_leads": 100,
+        "max_storage_mb": 100,
+        "max_orgs": 1
+      },
+      "features": [
+        "CRM, Leads, Tasks & Kanban Board",
+        "Actual P&L Finance Tracking & Invoices",
+        "Customer Support Ticket Desk",
+        "DB-Grounded AI Agents (No external LLM key required)",
+        "English & Hindi UI + 9 Accessible Themes"
+      ],
+      "planned_unavailable": [
+        "Automated bank feed sync (planned)",
+        "WhatsApp official BSP connector (planned)"
+      ]
+    },
+    {
+      "id": "growth",
+      "name": "Growth",
+      "tagline": "For growing agencies & SMB teams (30-day free trial included)",
+      "available_now": true,
+      "monthly_inr": 2499,
+      "yearly_inr": 23990,
+      "monthly_usd": 29,
+      "yearly_usd": 279,
+      "limits": {
+        "max_members": 15,
+        "max_leads": 2500,
+        "max_storage_mb": 2048,
+        "max_orgs": 5
+      },
+      "features": [
+        "Everything in Starter + 30-Day Free Workspace Trial",
+        "Up to 15 Team Members & 5 Isolated Workspaces",
+        "6 Specialized AI Agents + Persisted Conversation History",
+        "n8n Workflow Webhooks & Visual Automation Builder",
+        "Marketing Content Calendar, SEO Tracker & Knowledge Base"
+      ],
+      "planned_unavailable": [
+        "Custom SSO / SAML (planned)"
+      ]
+    },
+    {
+      "id": "scale",
+      "name": "Scale",
+      "tagline": "For established businesses needing higher limits & governance",
+      "available_now": true,
+      "monthly_inr": 6999,
+      "yearly_inr": 67190,
+      "monthly_usd": 79,
+      "yearly_usd": 759,
+      "limits": {
+        "max_members": 100,
+        "max_leads": 25000,
+        "max_storage_mb": 10240,
+        "max_orgs": 20
+      },
+      "features": [
+        "Everything in Growth + Priority Support SLA",
+        "Up to 100 Team Members & 20 Isolated Workspaces",
+        "OCI Object Storage / S3 Document Vault Support",
+        "Full Security & Billing Audit Trail Exports",
+        "Dedicated Onboarding Assistance Add-on Eligible"
+      ],
+      "planned_unavailable": [
+        "Dedicated single-tenant cloud cluster (contact sales)"
+      ]
+    }
+  ],
+  "addons": [
+    {
+      "id": "guided_onboarding",
+      "name": "Guided Workspace Setup & Data Migration",
+      "one_time_inr": 4999,
+      "one_time_usd": 59,
+      "description": "Hands-on workspace configuration, role design, CSV data import, and team walkthrough."
+    }
+  ]
+}

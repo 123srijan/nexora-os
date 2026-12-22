@@ -1,0 +1,24 @@
+{
+  "brand_name": "NEXORA OS",
+  "provisional_notice": "Provisional development brand \u2014 configurable via brand_config.json or /api/brand before commercial launch.",
+  "company_legal_name": "Nexora Systems (Provisional)",
+  "tagline": "Unified Business Operating System",
+  "version": "6.0.0",
+  "primary_domain": "app.nexora-os.local",
+  "support_email": "support@nexora-os.local",
+  "default_currency": "INR",
+  "default_language": "en",
+  "supported_languages": [
+    "en",
+    "hi"
+  ],
+  "theme": {
+    "primary_accent": "#7c5cff",
+    "secondary_accent": "#22d3ee",
+    "success_accent": "#10b981",
+    "dark_bg": "#090b14",
+    "light_bg": "#eef2fb"
+  },
+  "email_footer": "Sent by NEXORA OS \u2014 Configurable Business Operating System. Manage preferences in Settings.",
+  "live_reference_url": "https://nexora-os-qqx5.onrender.com/"
+}

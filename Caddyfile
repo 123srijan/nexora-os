@@ -1,0 +1,4 @@
+app.pravyasystems.com {
+    encode gzip
+    reverse_proxy pravya-os:8000
+}
