@@ -1,4 +1,6 @@
-"""NEXORA OS v5.0 Storage & Malware Scan Hook Abstraction."""
+"""NEXORA OS v6.3 Storage & Malware Scan Hook Abstraction.
+Honestly reports whether uploaded files are stored on ephemeral local disk vs. durable persistent disk / object storage.
+"""
 from __future__ import annotations
 
 import os
@@ -23,27 +25,47 @@ class MalwareScannerHook:
 
 
 class StorageService:
-    """Abstracts persistent local volume vs. OCI Object Storage / S3-compatible bucket."""
+    """Abstracts local disk vs. Render Persistent Disk vs. S3/R2/OCI Object Storage."""
 
     def __init__(self, base_dir: Path) -> None:
-        self.backend = os.environ.get("NEXORA_STORAGE_BACKEND", "local_volume").lower()
-        self.bucket = os.environ.get("NEXORA_OBJECT_BUCKET", "")
-        self.endpoint = os.environ.get("NEXORA_OBJECT_ENDPOINT", "")
-        self.base_dir = base_dir
+        self.backend = os.environ.get("NEXORA_STORAGE_BACKEND", "local_ephemeral").strip().lower()
+        self.bucket = os.environ.get("NEXORA_OBJECT_BUCKET", "").strip()
+        self.endpoint = os.environ.get("NEXORA_OBJECT_ENDPOINT", "").strip()
+        self.persistent_disk_mounted = os.environ.get("NEXORA_PERSISTENT_DISK", "false").strip().lower() in ("1", "true", "yes")
+        custom_dir = os.environ.get("NEXORA_UPLOAD_DIR", "").strip()
+        self.base_dir = Path(custom_dir) if custom_dir else base_dir
         self.base_dir.mkdir(parents=True, exist_ok=True)
         self.scanner = MalwareScannerHook()
 
+    def is_durable_across_deploys(self) -> bool:
+        if self.backend in ("s3", "r2", "oci_s3") and bool(self.bucket and self.endpoint):
+            return True
+        if self.backend == "persistent_disk" and self.persistent_disk_mounted:
+            return True
+        return False
+
     def status(self) -> dict[str, Any]:
+        durable = self.is_durable_across_deploys()
+        if durable:
+            note = (
+                f"Durable file storage is active ({self.backend}). Uploaded files survive deployments."
+            )
+        else:
+            note = (
+                "Local filesystem storage is currently active (ephemeral on Render Free). "
+                "Database records in PostgreSQL survive deployments, but uploaded binary files may be cleared "
+                "when the container restarts or redeploys. Attach a Render Persistent Disk "
+                "(set NEXORA_STORAGE_BACKEND=persistent_disk, NEXORA_PERSISTENT_DISK=true, NEXORA_UPLOAD_DIR=/var/data/uploads) "
+                "or configure S3-compatible object storage (Cloudflare R2 / AWS S3 / OCI) for durable file uploads."
+            )
         return {
             "backend": self.backend,
-            "persistent": True,
+            "persistent": durable,
+            "durable_across_deploys": durable,
             "bucket_configured": bool(self.bucket and self.endpoint),
             "malware_scanner": self.scanner.mode,
             "max_upload_mb": 10,
-            "note": (
-                "Using persistent local volume mount. Set NEXORA_STORAGE_BACKEND=oci_s3, "
-                "NEXORA_OBJECT_BUCKET, and NEXORA_OBJECT_ENDPOINT for OCI Object Storage."
-            ),
+            "note": note,
         }
 
     def save(self, org_id: int, safe_filename: str, data: bytes) -> str:
@@ -59,5 +81,5 @@ class StorageService:
     def read(self, stored_path: str) -> bytes:
         p = Path(stored_path)
         if not p.exists():
-            raise FileNotFoundError("Stored document not found.")
+            raise FileNotFoundError("Stored document not found (if running on ephemeral storage, a redeploy may have cleared local uploads).")
         return p.read_bytes()

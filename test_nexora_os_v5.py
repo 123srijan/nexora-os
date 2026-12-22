@@ -49,7 +49,7 @@ def t01_health_and_v5_status():
     assert d["db_engine"] == "sqlite"
     assert len(d["migrations_applied"]) >= 2
     assert d["live_payments_enabled"] is False
-    assert d["storage"]["persistent"] is True
+    assert d["storage"]["durable_across_deploys"] is False and "ephemeral" in d["storage"]["note"].lower()
 
 
 def t02_migration_idempotency():
@@ -292,7 +292,7 @@ def t15_payments_architecture_and_live_safety_lock():
 
 def t16_storage_status_and_realtime_websocket():
     st = client.get("/api/storage/status", headers=STATE["hdr1"])
-    assert st.status_code == 200 and st.json()["persistent"] is True
+    assert st.status_code == 200 and st.json()["durable_across_deploys"] is False
     ev = client.get("/api/realtime/events", headers=STATE["hdr1"])
     assert ev.status_code == 200
 

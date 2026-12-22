@@ -93,14 +93,21 @@ def _b64url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode((data + pad).encode("ascii"))
 
 
-def create_access_token(user_id: int, org_id: int, email: str, role: str, ttl_seconds: int | None = None) -> tuple[str, str, int]:
+def create_access_token(
+    user_id: int,
+    org_id: int,
+    email: str,
+    role: str,
+    ttl_seconds: int | None = None,
+    session_version: int = 1,
+) -> tuple[str, str, int]:
     now = int(time.time())
     exp = now + (ttl_seconds if ttl_seconds is not None else ACCESS_TOKEN_TTL_SECONDS)
     jti = secrets.token_hex(16)
     header = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
     payload = _b64url_encode(json.dumps({
         "sub": str(user_id), "oid": org_id, "email": email, "role": role,
-        "jti": jti, "iat": now, "exp": exp,
+        "sv": int(session_version), "jti": jti, "iat": now, "exp": exp,
     }, separators=(",", ":")).encode())
     signing_input = f"{header}.{payload}".encode("ascii")
     sig = _b64url_encode(hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest())
