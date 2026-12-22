@@ -1869,7 +1869,7 @@ def serve_private_app_shell(request: Request, subpath: str = ""):
 def v6_system_status():
     return {
         "status": "ok",
-        "version": "6.0.0",
+        "version": "6.1.0",
         "brand": _load_default_brand()["brand_name"],
         "db_engine": database.get_db_engine(),
         "migrations_applied": database.get_applied_migrations(),
