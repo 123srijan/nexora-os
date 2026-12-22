@@ -439,6 +439,12 @@ async function loadWorkspaceRoute(path) {
   if (path === "/app/support") d.tickets = await apiJson("/api/support/tickets");
   if (path === "/app/team") d.team = await apiJson("/api/team");
   if (path === "/app/ai-agents") d.agents = await apiJson("/api/ai/agents");
+  if (path === "/app/security") {
+    const auth = await apiJson("/api/auth/methods");
+    STATE.securityMethods = auth.methods || [];
+    try { STATE.loginHistory = await apiJson("/api/security/login-history"); }
+    catch (_) { STATE.loginHistory = null; }
+  }
   STATE.loadedRoutes[path] = true;
 }
 
@@ -805,7 +811,7 @@ function renderAppModule() {
   const d = STATE.data;
   const rev = d.finance.filter(x => (x.type || x.record_type) === "INCOME").reduce((s, x) => s + Number(x.amount || 0), 0);
   const exp = d.finance.filter(x => (x.type || x.record_type) === "EXPENSE").reduce((s, x) => s + Number(x.amount || 0), 0);
-  if (IS_SERVER && STATE.authenticated && ["/app/dashboard","/app/crm","/app/projects","/app/finance","/app/support","/app/team","/app/ai-agents"].includes(r) && !STATE.loadedRoutes[r]) {
+  if (IS_SERVER && STATE.authenticated && ["/app/dashboard","/app/crm","/app/projects","/app/finance","/app/support","/app/team","/app/ai-agents","/app/security"].includes(r) && !STATE.loadedRoutes[r]) {
     root.innerHTML = '<div class="card" role="status">Loading workspace data…</div>';
     loadWorkspaceRoute(r).then(() => { if (STATE.route === r) renderAppModule(); }).catch(e => { if (STATE.route !== r) return; delete STATE.loadedRoutes[r]; root.innerHTML = '<div class="card"><h2>Could not load this workspace section</h2><p>' + String(e.message || "API request failed.").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])) + '</p><button class="btn btn-primary" onclick="STATE.loadedRoutes[STATE.route]=false;renderAppModule()">Retry</button></div>'; });
     return;
@@ -960,6 +966,32 @@ function renderAppModule() {
         </div>
       </div>`;
   }
+  else if (r === "/app/security") {
+    document.title = t("side_security") + " — NEXORA OS";
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+    const methods = STATE.securityMethods || [];
+    const historyRows = STATE.loginHistory;
+    const setup = STATE.twoFactorSetup;
+    root.innerHTML = `
+      <div class="sec-head"><h1>${t("side_security")}</h1><span class="badge ok">Account Security</span></div>
+      <div class="grid-2">
+        <section class="card">
+          <h2>Sign-in methods</h2>
+          <p style="font-size:13px;color:var(--muted);margin:6px 0 12px">Connected methods for ${esc(STATE.user?.email || "your account")}.</p>
+          ${methods.length ? `<div style="display:flex;flex-direction:column;gap:8px">${methods.map(m => `<div class="card" style="padding:10px 12px"><strong>${esc(String(m.method_type || "Sign-in").replaceAll("_"," "))}</strong><span class="badge ${m.verified ? "ok" : "warn"}" style="margin-left:8px">${m.verified ? "Verified" : "Pending"}</span><div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(m.identifier_masked || "")}</div></div>`).join("")}</div>` : '<p class="empty">No sign-in methods found.</p>'}
+          <p style="font-size:12px;color:var(--muted);margin-top:12px">Phone, Google, and Facebook sign-in appear here only after an administrator configures and verifies them.</p>
+        </section>
+        <section class="card">
+          <h2>Two-factor authentication</h2>
+          <p style="font-size:13px;color:var(--muted);margin:6px 0 12px">Use an authenticator app to protect sign-in with a time-based code.</p>
+          ${STATE.user?.totp_enabled ? '<span class="badge ok">Authenticator 2FA is enabled</span>' : `<span class="badge warn">Authenticator 2FA is not enabled</span>${setup ? `<div style="margin-top:12px"><p>In your authenticator app, add this account using the setup key below. Keep it private.</p><code style="display:block;overflow-wrap:anywhere;padding:10px;background:var(--surface-2);border-radius:8px;margin:8px 0">${esc(setup.secret)}</code><label for="twoFactorCode">6-digit authenticator code</label><input id="twoFactorCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter code"><button class="btn btn-primary" style="margin-top:8px" onclick="confirmTwoFactor()">Verify and enable 2FA</button></div>` : '<button class="btn btn-primary" style="margin-top:8px" onclick="setupTwoFactor()">Set up authenticator</button>'}`}
+        </section>
+      </div>
+      <section class="card" style="margin-top:16px">
+        <h2>Recent sign-in history</h2>
+        ${historyRows === null ? '<p class="empty">Your role does not have permission to view workspace sign-in history.</p>' : historyRows?.length ? `<div style="overflow:auto"><table><thead><tr><th>Time</th><th>Account</th><th>Event</th></tr></thead><tbody>${historyRows.map(row => `<tr><td>${esc(row.created_at || row.timestamp || "")}</td><td>${esc(row.email || row.actor_email || "")}</td><td>${esc(row.event || row.action || row.status || "Sign-in event")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">No sign-in history is available yet.</p>'}
+      </section>`;
+  }
   else if (r === "/app/settings") {
     document.title = t("side_settings") + " — NEXORA OS";
     root.innerHTML = `
@@ -980,6 +1012,24 @@ function renderAppModule() {
       <div class="sec-head"><h1>${document.getElementById("appBreadcrumb").textContent}</h1><button class="btn btn-primary" onclick="navigate('/app/dashboard')">Back to Dashboard</button></div>
       <div class="card"><p style="font-size:14px;color:var(--muted)">This module is connected to the server-side PostgreSQL API with strict workspace isolation and audit logging. Use the top bar to switch workspaces, toggle English/Hindi, or test Demo Data.</p></div>`;
   }
+}
+
+async function setupTwoFactor() {
+  try {
+    STATE.twoFactorSetup = await apiJson("/api/auth/2fa/setup", {method:"POST"});
+    renderAppModule();
+  } catch (e) { toast(e.message || "Could not start authenticator setup."); }
+}
+
+async function confirmTwoFactor() {
+  const code = document.getElementById("twoFactorCode")?.value?.trim() || "";
+  if (!/^\\d{6,8}$/.test(code)) { toast("Enter the current 6-digit authenticator code."); return; }
+  try {
+    await apiJson("/api/auth/2fa/verify", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+    const session = await apiJson("/api/auth/me");
+    STATE.user = session.user; STATE.permissions = session.permissions || [];
+    STATE.twoFactorSetup = null; toast("Two-factor authentication enabled."); renderAppModule();
+  } catch (e) { toast(e.message || "The code could not be verified."); }
 }
 
 function startTrialUi() {
