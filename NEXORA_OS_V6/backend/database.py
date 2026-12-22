@@ -57,9 +57,33 @@ def _sqlite_path() -> str:
     return os.environ.get("NEXORA_DB_PATH") or os.environ.get("PRAVYA_DB_PATH") or str(BASE_DIR / "nexora_os.db")
 
 
+_TABLES_WITHOUT_ID = {
+    "onboarding_state",
+    "revoked_tokens",
+    "password_reset_tokens",
+    "notification_preferences",
+    "dashboard_layouts",
+    "workspace_subscriptions",
+    "trial_eligibility_registry",
+    "billing_webhook_events",
+    "oauth_states",
+    "schema_migrations",
+    "org_brand_settings",
+}
+
+
+def _extract_insert_table(sql: str) -> str | None:
+    m = re.match(r"^\s*INSERT\s+(?:OR\s+(?:IGNORE|REPLACE)\s+)?INTO\s+([a-zA-Z0-9_]+)", sql, flags=re.IGNORECASE)
+    return m.group(1).lower() if m else None
+
+
 def _translate_sql_for_pg(sql: str) -> str:
-    """Translate SQLite-style ? placeholders and AUTOINCREMENT DDL to PostgreSQL."""
+    """Translate SQLite-style placeholders, AUTOINCREMENT, and INSERT OR IGNORE to PostgreSQL."""
     out = sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+    if re.match(r"^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+", out, flags=re.IGNORECASE):
+        out = re.sub(r"^(\s*)INSERT\s+OR\s+IGNORE\s+INTO\s+", r"\1INSERT INTO ", out, count=1, flags=re.IGNORECASE)
+        if "ON CONFLICT" not in out.upper():
+            out = out.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
     out = re.sub(r"\?", "%s", out)
     return out
 
@@ -89,13 +113,18 @@ class PgConnWrapper:
 
     def execute(self, sql: str, params: tuple | list = ()):
         cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        table_name = _extract_insert_table(sql)
         pg_sql = _translate_sql_for_pg(sql)
-        is_insert = pg_sql.lstrip().upper().startswith("INSERT ") and "RETURNING" not in pg_sql.upper()
-        if is_insert:
+        wants_returning_id = (
+            table_name is not None
+            and table_name not in _TABLES_WITHOUT_ID
+            and "RETURNING" not in pg_sql.upper()
+        )
+        if wants_returning_id:
             pg_sql = pg_sql.rstrip().rstrip(";") + " RETURNING id"
         cur.execute(pg_sql, params or ())
         wrapper = PgCursorWrapper(cur)
-        if is_insert:
+        if wants_returning_id:
             try:
                 row = cur.fetchone()
                 if row and "id" in row:
@@ -118,6 +147,12 @@ class PgConnWrapper:
         self._conn.rollback()
 
     def close(self):
+        try:
+            # Ensure failed/uncommitted transactions never poison pooled connections
+            if getattr(self._conn, "closed", 0) == 0:
+                self._conn.rollback()
+        except Exception:
+            pass
         self._pool.putconn(self._conn)
 
 
@@ -431,8 +466,10 @@ CREATE INDEX IF NOT EXISTS idx_login_hist_org ON login_history(org_id);
 
 
 def _ensure_v5_columns(conn) -> None:
-    """Safely add new v5 columns to existing v4 SQLite databases without losing data."""
-    if get_db_engine() != "sqlite":
+    """Safely add new v5/v6 columns to existing SQLite or PostgreSQL databases without losing data."""
+    if get_db_engine() == "postgresql":
+        conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE organisations ADD COLUMN IF NOT EXISTS industry TEXT DEFAULT ''")
         return
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
     if "email_verified" not in cols:

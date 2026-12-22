@@ -4,7 +4,7 @@ import datetime
 import json
 import os
 import secrets
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 import ai_agents
 import payments
 import auth_providers
@@ -56,7 +56,7 @@ from typing import Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from database import get_conn, init_db, utc_now
@@ -148,6 +148,33 @@ def qualify_lead(name: str, message: str, est_value: float = 0.0) -> tuple[int, 
         f"Would you be available for a brief 15-minute scoping call?"
     )
     return score, tier, draft
+
+
+def _is_secure_request(request: Request) -> bool:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "").split(",")[0].strip().lower()
+    return proto == "https"
+
+
+def _set_session_cookie(resp: Response, token: str, request: Request, max_age: int = 7200) -> None:
+    resp.set_cookie(
+        key="nexora_session",
+        value=token,
+        httponly=True,
+        secure=_is_secure_request(request),
+        samesite="lax",
+        path="/",
+        max_age=max_age,
+    )
+
+
+def _clear_session_cookie(resp: Response, request: Request) -> None:
+    resp.delete_cookie(
+        key="nexora_session",
+        path="/",
+        httponly=True,
+        secure=_is_secure_request(request),
+        samesite="lax",
+    )
 
 
 def get_current_user(request: Request, authorization: Optional[str] = Header(default=None)) -> dict:
@@ -352,7 +379,7 @@ def serve_os_frontend():
 
 # ── 1. Authentication & Session Management ────────────────────────────────────
 @app.post("/api/auth/register", status_code=201)
-def register(payload: RegisterRequest):
+def register(payload: RegisterRequest, request: Request):
     email = payload.email.strip().lower()
     slug_base = re.sub(r"[^a-z0-9]+", "-", payload.org_name.lower()).strip("-") or "org"
     slug = f"{slug_base}-{secrets.token_hex(3)}"
@@ -384,18 +411,23 @@ def register(payload: RegisterRequest):
         write_audit(conn, org_id, email, "ORG_REGISTERED", f"Created organisation {payload.org_name}")
         conn.commit()
         token, _, exp = create_access_token(user_id, org_id, email, "owner")
-        return {
-            "access_token": token,
-            "token_type": "bearer",
-            "expires_at": exp,
-            "user": {"id": user_id, "org_id": org_id, "org_name": payload.org_name, "org_slug": slug, "full_name": payload.full_name, "email": email, "role": "owner"},
-        }
+        resp = JSONResponse(
+            status_code=201,
+            content={
+                "access_token": token,
+                "token_type": "bearer",
+                "expires_at": exp,
+                "user": {"id": user_id, "org_id": org_id, "org_name": payload.org_name, "org_slug": slug, "full_name": payload.full_name, "email": email, "role": "owner"},
+            },
+        )
+        _set_session_cookie(resp, token, request, max_age=7200)
+        return resp
     finally:
         conn.close()
 
 
 @app.post("/api/auth/login")
-def login(payload: LoginRequest):
+def login(payload: LoginRequest, request: Request):
     email = payload.email.strip().lower()
     conn = get_conn()
     try:
@@ -416,7 +448,7 @@ def login(payload: LoginRequest):
         conn.execute("INSERT INTO login_history (org_id, user_email, ip_address, status, created_at) VALUES (?, ?, 'client', 'SUCCESS', ?)", (row["org_id"], row["email"], utc_now()))
         write_audit(conn, row["org_id"], row["email"], "USER_LOGIN", "Session started")
         conn.commit()
-        return {
+        resp = JSONResponse(content={
             "access_token": token,
             "token_type": "bearer",
             "expires_at": exp,
@@ -425,19 +457,23 @@ def login(payload: LoginRequest):
                 "org_slug": row["org_slug"], "full_name": row["full_name"],
                 "email": row["email"], "role": row["role"],
             },
-        }
+        })
+        _set_session_cookie(resp, token, request, max_age=7200)
+        return resp
     finally:
         conn.close()
 
 
 @app.post("/api/auth/logout")
-def logout(user: dict = Depends(get_current_user)):
+def logout(request: Request, user: dict = Depends(get_current_user)):
     conn = get_conn()
     try:
         conn.execute("INSERT OR IGNORE INTO revoked_tokens (jti, exp) VALUES (?, ?)", (user["jti"], user["exp"]))
         write_audit(conn, user["org_id"], user["email"], "USER_LOGOUT", "Token revoked")
         conn.commit()
-        return {"status": "logged_out"}
+        resp = JSONResponse(content={"status": "logged_out"})
+        _clear_session_cookie(resp, request)
+        return resp
     finally:
         conn.close()
 
@@ -1357,7 +1393,8 @@ def request_password_reset(payload: PasswordResetReq):
         if row:
             raw_tok = secrets.token_urlsafe(24)
             tok_hash = hashlib.sha256(raw_tok.encode()).hexdigest()
-            conn.execute("INSERT OR REPLACE INTO password_reset_tokens (token_hash, user_id, exp) VALUES (?, ?, ?)", (tok_hash, row["id"], int(time.time()) + 900))
+            conn.execute("DELETE FROM password_reset_tokens WHERE token_hash = ?", (tok_hash,))
+            conn.execute("INSERT INTO password_reset_tokens (token_hash, user_id, exp) VALUES (?, ?, ?)", (tok_hash, row["id"], int(time.time()) + 900))
             write_audit(conn, row["org_id"], email, "PASSWORD_RESET_REQUESTED", "15-min reset token issued")
             conn.commit()
             if os.environ.get("PRAVYA_DEV_EXPOSE_RESET") == "1":
@@ -1846,20 +1883,37 @@ for _pub_route in [
 @app.get("/app/{subpath:path}", include_in_schema=False)
 def serve_private_app_shell(request: Request, subpath: str = ""):
     """Backend-enforced authentication gate for /app routes.
-    Never serves private app without a valid non-revoked session cookie or Bearer token.
+    Direct GET requests without a valid, active, non-revoked session redirect to /login.
+    Protected /api/* endpoints continue returning 401 JSON.
     """
-    token = request.cookies.get("nexora_session", "")
+    has_cookie = bool(request.cookies.get("nexora_session"))
+    token = request.cookies.get("nexora_session", "").strip()
     auth_hdr = request.headers.get("authorization", "")
     if not token and auth_hdr.lower().startswith("bearer "):
         token = auth_hdr.split(" ", 1)[1].strip()
     payload = security.decode_access_token(token) if token else None
     if not payload:
-        return RedirectResponse(url="/login", status_code=303)
+        resp = RedirectResponse(url="/login", status_code=302)
+        if has_cookie:
+            _clear_session_cookie(resp, request)
+        return resp
     conn = database.get_conn()
     try:
         rev = conn.execute("SELECT jti FROM revoked_tokens WHERE jti = ?", (payload.get("jti", ""),)).fetchone()
         if rev:
-            return RedirectResponse(url="/login", status_code=303)
+            resp = RedirectResponse(url="/login", status_code=302)
+            if has_cookie:
+                _clear_session_cookie(resp, request)
+            return resp
+        active_user = conn.execute(
+            "SELECT id FROM users WHERE id = ? AND org_id = ? AND is_active = 1",
+            (int(payload["sub"]), int(payload["oid"])),
+        ).fetchone()
+        if not active_user:
+            resp = RedirectResponse(url="/login", status_code=302)
+            if has_cookie:
+                _clear_session_cookie(resp, request)
+            return resp
     finally:
         conn.close()
     return _serve_frontend_html()
@@ -1869,7 +1923,7 @@ def serve_private_app_shell(request: Request, subpath: str = ""):
 def v6_system_status():
     return {
         "status": "ok",
-        "version": "6.1.0",
+        "version": "6.0.0",
         "brand": _load_default_brand()["brand_name"],
         "db_engine": database.get_db_engine(),
         "migrations_applied": database.get_applied_migrations(),
@@ -1881,7 +1935,7 @@ def v6_system_status():
 
 
 @app.post("/api/v6/auth/register", status_code=201)
-def register_v6(payload: RegisterV6Req):
+def register_v6(payload: RegisterV6Req, request: Request):
     if not payload.terms_accepted:
         raise HTTPException(status_code=400, detail="You must accept the Terms and Conditions to register.")
     if payload.password != payload.confirm_password:
@@ -1913,6 +1967,15 @@ def register_v6(payload: RegisterV6Req):
             (org_id, security.sanitize_text(payload.industry), now),
         )
         conn.commit()
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception:
+        conn.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to complete registration right now due to a server error. Please try again in a moment.",
+        )
     finally:
         conn.close()
     token, jti, exp = security.create_access_token(user_id, org_id, email, "owner")
@@ -1925,7 +1988,7 @@ def register_v6(payload: RegisterV6Req):
             "onboarding_required": True,
         },
     )
-    resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=7200)
+    _set_session_cookie(resp, token, request, max_age=7200)
     return resp
 
 
@@ -1946,22 +2009,22 @@ def login_v6(payload: LoginV6Req, request: Request):
         if user["totp_enabled"]:
             ch_token, _, _ = security.create_access_token(user["id"], user["org_id"], email, "2fa_pending")
             return {"requires_2fa": True, "challenge_token": ch_token, "message": "Enter your 6-digit authenticator code or a one-time recovery code."}
-        token, _, _ = security.create_access_token(user["id"], user["org_id"], email, user["role"])
         max_age = 86400 * 14 if payload.remember_me else 7200
+        token, _, _ = security.create_access_token(user["id"], user["org_id"], email, user["role"], ttl_seconds=max_age)
         resp = JSONResponse(content={
             "requires_2fa": False,
             "access_token": token,
             "token_type": "bearer",
             "user": {"id": user["id"], "org_id": user["org_id"], "org_name": org["name"] if org else "", "full_name": user["full_name"], "email": email, "role": user["role"], "email_verified": bool(user["email_verified"])},
         })
-        resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=max_age)
+        _set_session_cookie(resp, token, request, max_age=max_age)
         return resp
     finally:
         conn.close()
 
 
 @app.post("/api/v6/auth/login/2fa")
-def login_v6_2fa(payload: Login2FAVerifyReq):
+def login_v6_2fa(payload: Login2FAVerifyReq, request: Request):
     ch = security.decode_access_token(payload.challenge_token)
     if not ch or ch.get("role") != "2fa_pending":
         raise HTTPException(status_code=401, detail="Invalid or expired 2FA challenge.")
@@ -1983,7 +2046,7 @@ def login_v6_2fa(payload: Login2FAVerifyReq):
                 raise HTTPException(status_code=400, detail="Invalid 6-digit TOTP code.")
         token, _, _ = security.create_access_token(user["id"], user["org_id"], user["email"], user["role"])
         resp = JSONResponse(content={"access_token": token, "token_type": "bearer", "verified_2fa": True})
-        resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=7200)
+        _set_session_cookie(resp, token, request, max_age=7200)
         return resp
     finally:
         conn.close()
@@ -2027,7 +2090,7 @@ def create_additional_org(payload: CreateOrgReq, user: dict[str, Any] = Depends(
 
 
 @app.post("/api/orgs/switch/{org_id}")
-def switch_active_org(org_id: int, user: dict[str, Any] = Depends(get_current_user)):
+def switch_active_org(org_id: int, request: Request, user: dict[str, Any] = Depends(get_current_user)):
     conn = database.get_conn()
     try:
         mem = conn.execute("SELECT role FROM org_memberships WHERE user_id = ? AND org_id = ?", (user["id"], org_id)).fetchone()
@@ -2039,7 +2102,7 @@ def switch_active_org(org_id: int, user: dict[str, Any] = Depends(get_current_us
         conn.close()
     token, _, _ = security.create_access_token(user["id"], org_id, user["email"], mem["role"])
     resp = JSONResponse(content={"status": "switched", "active_org_id": org_id, "role": mem["role"], "access_token": token})
-    resp.set_cookie("nexora_session", token, httponly=True, samesite="lax", max_age=7200)
+    _set_session_cookie(resp, token, request, max_age=7200)
     return resp
 
 

@@ -368,16 +368,21 @@ const STATE = {
   lang: readPref("nexora_pref_lang", ["en", "hi"], "en"),
   theme: readPref("nexora_pref_theme", THEMES.map(x => x.id), "obsidian-dark"),
   authenticated: false,
+  sessionChecked: false,
+  authNotice: "",
   user: null,
-  orgs: [{ id: 1, name: "My Workspace", role: "owner" }],
-  activeOrgId: 1,
+  orgs: [],
+  activeOrgId: null,
   route: "/",
   demoLoaded: false,
   billingCycle: "monthly",
   currency: "INR",
-  trial: { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: true, start_at: null, end_at: null },
+  loadingModule: false,
+  summary: null,
+  trial: { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: false, start_at: null, end_at: null },
   invoices: [],
   audit: [],
+  aiAgents: AGENTS_DATA.slice(),
   aiFilter: { q: "", category: "", capability: "" },
   authProviders: {
     email_password: { available: true },
@@ -385,93 +390,190 @@ const STATE = {
     google_oauth: { available: false, setup_needed: "Configure GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI." },
     facebook_oauth: { available: false, setup_needed: "Configure FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, and FACEBOOK_REDIRECT_URI." }
   },
-  data: { customers: [], leads: [], tasks: [], finance: [], tickets: [], team: [], projects: [], agents: [] },
-  loadedRoutes: {},
-  permissions: [],
+  data: { customers: [], leads: [], projects: [], tasks: [], finance: [], tickets: [], team: [] },
   confirmCb: null
 };
 
-async function apiJson(path, options = {}) {
-  const response = await fetch(path, { credentials: "same-origin", ...options, headers: { ...(options.headers || {}), ...(options.body && typeof options.body === "string" ? {"Content-Type":"application/json"} : {}) } });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401 && STATE.route.startsWith("/app")) {
-      STATE.authenticated = false; STATE.user = null; STATE.loadedRoutes = {};
-      navigate("/login");
-    }
-    throw new Error(payload.detail || "Request failed (" + response.status + ").");
-  }
-  return payload;
-}
+const API_TIMEOUT_MS = 30000;
 
-async function loadAppSession() {
-  const target = location.pathname || "/";
-  if (IS_SERVER) {
-    try {
-      const session = await apiJson("/api/auth/me");
-      STATE.authenticated = true; STATE.user = session.user; STATE.permissions = session.permissions || [];
-      try {
-        const orgData = await apiJson("/api/orgs/mine");
-        const orgs = orgData.organisations || orgData.orgs || [];
-        if (orgs.length) { STATE.orgs = orgs.map(o => ({ id:o.id, name:o.name, role:o.role })); STATE.activeOrgId = orgData.active_org_id || STATE.orgs[0].id; }
-      } catch (_) {}
-    } catch (_) {
-      STATE.authenticated = false; STATE.user = null;
-    }
-  }
-  if (target.startsWith("/app") && !STATE.authenticated) navigate("/login", false);
-  else navigate(target, false);
-}
-
-async function loadWorkspaceRoute(path) {
-  const d = STATE.data;
-  if (path === "/app/dashboard" || path === "/app/crm") {
-    const [customers, leads] = await Promise.all([apiJson("/api/customers"), apiJson("/api/leads")]);
-    d.customers = customers; d.leads = leads;
-  }
-  if (path === "/app/projects") {
-    const [projects, tasks] = await Promise.all([apiJson("/api/projects"), apiJson("/api/tasks")]);
-    d.projects = projects; d.tasks = tasks;
-  }
-  if (path === "/app/finance") {
-    const pnl = await apiJson("/api/finance/pnl"); d.finance = pnl.records || [];
-  }
-  if (path === "/app/support") d.tickets = await apiJson("/api/support/tickets");
-  if (path === "/app/team") d.team = await apiJson("/api/team");
-  if (path === "/app/ai-agents") d.agents = await apiJson("/api/ai/agents");
-  STATE.loadedRoutes[path] = true;
-}
-
-async function submitWorkspaceAction(kind) {
-  const value = id => document.getElementById(id)?.value?.trim() || "";
-  const number = id => Number(value(id));
-  const json = value => JSON.stringify(value);
-  const actions = {
-    customer: ["/api/customers", {name:value("newCustomerName"),company:value("newCustomerCompany"),email:value("newCustomerEmail"),phone:value("newCustomerPhone"),category:"CUSTOMER"}],
-    lead: ["/api/leads", {name:value("newLeadName"),company:value("newLeadCompany"),contact:value("newLeadEmail"),source:"Website",message:value("newLeadMessage"),est_value:number("newLeadValue")}],
-    project: ["/api/projects", {name:value("newProjectName"),priority:"MEDIUM"}],
-    task: ["/api/tasks", {title:value("newTaskTitle"),priority:"MEDIUM"}],
-    finance: ["/api/finance/records", {record_type:value("newFinanceType"),category:value("newFinanceCategory"),amount:number("newFinanceAmount"),description:value("newFinanceDescription")}],
-    ticket: ["/api/support/tickets", {customer_name:value("newTicketCustomer"),category:"GENERAL",priority:"MEDIUM",subject:value("newTicketSubject"),description:value("newTicketDescription")}],
-    team: ["/api/team/invite", {full_name:value("newTeamName"),email:value("newTeamEmail"),role:value("newTeamRole"),department:value("newTeamDepartment"),password:value("newTeamPassword")}]
-  };
-  const entry = actions[kind]; if (!entry) return;
-  if (!entry[1].name && ["customer","lead","project","team"].includes(kind)) { toast("Enter the required name first."); return; }
-  try {
-    await apiJson(entry[0], {method:"POST",headers:{"Content-Type":"application/json"},body:json(entry[1])});
-    const route = STATE.route; STATE.loadedRoutes[route] = false;
-    toast(kind === "team" ? "Team member created." : "Saved to your workspace.");
-    renderAppModule();
-  } catch (e) { toast(e.message || "Could not save this item."); }
+function escHtml(val) {
+  return String(val == null ? "" : val)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function t(k) { return (I18N[STATE.lang] && I18N[STATE.lang][k]) || I18N.en[k] || k; }
-function announce(msg) { document.getElementById("srStatus").textContent = msg; }
+function announce(msg) {
+  const el = document.getElementById("srStatus");
+  if (el) el.textContent = msg;
+}
 function toast(msg) {
   announce(msg);
   const w = document.getElementById("toastWrap");
+  if (!w) return;
   const d = document.createElement("div"); d.className = "toast"; d.textContent = msg;
-  w.appendChild(d); setTimeout(() => d.remove(), 3600);
+  w.appendChild(d); setTimeout(() => d.remove(), 3800);
+}
+
+function clearAuthState() {
+  STATE.authenticated = false;
+  STATE.user = null;
+  STATE.orgs = [];
+  STATE.activeOrgId = null;
+  STATE.demoLoaded = false;
+  STATE.summary = null;
+  STATE.invoices = [];
+  STATE.trial = { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: false, start_at: null, end_at: null };
+  STATE.data = { customers: [], leads: [], projects: [], tasks: [], finance: [], tickets: [], team: [] };
+}
+
+function formatServerError(data, status, fallbackMsg) {
+  if (data && typeof data.detail === "string" && data.detail.trim()) {
+    return data.detail.trim();
+  }
+  if (data && Array.isArray(data.detail) && data.detail.length) {
+    const msgs = data.detail.map(item => {
+      const loc = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "";
+      return loc ? `${loc}: ${item.msg}` : item.msg;
+    }).filter(Boolean);
+    if (msgs.length) return msgs.join(" • ");
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return "The server is waking up or temporarily unavailable (Render cold start). Please wait a few seconds and try again.";
+  }
+  if (status >= 500) {
+    return "The server encountered an internal error. Please wait a moment and try again.";
+  }
+  return fallbackMsg || "Request could not be completed. Please try again.";
+}
+
+function handleUnauthorized(reason) {
+  const wasInApp = STATE.route.startsWith("/app") || STATE.authenticated;
+  clearAuthState();
+  STATE.authNotice = reason || "Your session has expired or is missing. Please sign in to continue.";
+  if (wasInApp) {
+    toast(STATE.authNotice);
+  }
+  STATE.route = "/login";
+  if (IS_SERVER) {
+    try { history.replaceState({ path: "/login" }, "", "/login"); } catch (e) {}
+  }
+  renderCurrentRoute();
+}
+
+async function apiFetch(url, options = {}) {
+  if (!IS_SERVER) {
+    return {
+      ok: false,
+      status: 0,
+      unauthorized: false,
+      timeout: false,
+      networkError: true,
+      data: null,
+      error: "A live NEXORA OS server connection is required for this action."
+    };
+  }
+  const timeoutMs = options.timeoutMs || API_TIMEOUT_MS;
+  const skipAuthRedirect = !!options.skipAuthRedirect;
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let timer = null;
+  if (controller) {
+    timer = setTimeout(() => controller.abort(), timeoutMs);
+  }
+  const fetchOpts = {
+    method: options.method || "GET",
+    credentials: "same-origin",
+    headers: Object.assign({}, options.headers || {}),
+    signal: controller ? controller.signal : undefined
+  };
+  if (options.body !== undefined) {
+    fetchOpts.body = typeof options.body === "string" ? options.body : JSON.stringify(options.body);
+    if (!fetchOpts.headers["Content-Type"]) {
+      fetchOpts.headers["Content-Type"] = "application/json";
+    }
+  }
+  try {
+    const r = await fetch(url, fetchOpts);
+    if (timer) clearTimeout(timer);
+    let data = null;
+    try {
+      const ct = (r.headers && r.headers.get && r.headers.get("content-type")) || "";
+      if (ct.includes("application/json")) {
+        data = await r.json();
+      } else {
+        const raw = await r.text();
+        if (raw && raw.trim().startsWith("{")) {
+          data = JSON.parse(raw);
+        }
+      }
+    } catch (_) {
+      data = null;
+    }
+    if (r.status === 401) {
+      const msg = formatServerError(data, 401, "Authentication required. Please sign in.");
+      if (!skipAuthRedirect) {
+        handleUnauthorized(msg);
+      }
+      return { ok: false, status: 401, unauthorized: true, timeout: false, networkError: false, data, error: msg };
+    }
+    if (!r.ok) {
+      return {
+        ok: false,
+        status: r.status,
+        unauthorized: false,
+        timeout: false,
+        networkError: false,
+        data,
+        error: formatServerError(data, r.status, "Request failed.")
+      };
+    }
+    return { ok: true, status: r.status, unauthorized: false, timeout: false, networkError: false, data, error: "" };
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    const isAbort = !!(e && e.name === "AbortError");
+    return {
+      ok: false,
+      status: 0,
+      unauthorized: false,
+      timeout: isAbort,
+      networkError: !isAbort,
+      data: null,
+      error: isAbort
+        ? "The request timed out while waiting for the server (Render cold starts can take up to 30 seconds). Please try again."
+        : "Could not reach the server. Check your connection or wait a few seconds while the server wakes up, then try again."
+    };
+  }
+}
+
+async function validateServerSession() {
+  if (!IS_SERVER) {
+    clearAuthState();
+    STATE.sessionChecked = true;
+    return { ok: false, unauthorized: true, error: "Live server required." };
+  }
+  const res = await apiFetch("/api/auth/me", { skipAuthRedirect: true });
+  STATE.sessionChecked = true;
+  if (res.ok && res.data && res.data.user && res.data.user.id) {
+    STATE.authenticated = true;
+    STATE.user = res.data.user;
+    STATE.activeOrgId = res.data.user.org_id;
+    STATE.orgs = [{
+      id: res.data.user.org_id,
+      name: res.data.user.org_name || "Workspace",
+      role: res.data.user.role || "owner"
+    }];
+    const orgRes = await apiFetch("/api/orgs/mine", { skipAuthRedirect: true });
+    if (orgRes.ok && orgRes.data && Array.isArray(orgRes.data.organisations) && orgRes.data.organisations.length) {
+      STATE.orgs = orgRes.data.organisations;
+      STATE.activeOrgId = orgRes.data.active_org_id || res.data.user.org_id;
+    }
+    return { ok: true, user: STATE.user };
+  }
+  clearAuthState();
+  return { ok: false, unauthorized: res.unauthorized, error: res.error };
 }
 
 function setLang(lang) {
@@ -492,8 +594,11 @@ function setTheme(themeId) {
 }
 
 function navigate(path, push = true) {
+  if (!path) path = "/";
+  if (path === "/app") path = "/app/dashboard";
   if (path.startsWith("/app") && !STATE.authenticated) {
-    toast("Please sign in to access your workspace.");
+    STATE.authNotice = "Please sign in to access your workspace.";
+    toast(STATE.authNotice);
     path = "/login";
   }
   STATE.route = path;
@@ -501,7 +606,12 @@ function navigate(path, push = true) {
     try { history.pushState({ path }, "", path); } catch (e) {}
   }
   renderCurrentRoute();
-  window.scrollTo({ top: 0 });
+  if (STATE.authenticated && path.startsWith("/app")) {
+    loadModuleData(path);
+  }
+  if (typeof window !== "undefined" && window.scrollTo) {
+    window.scrollTo({ top: 0 });
+  }
 }
 
 window.addEventListener("popstate", () => {
@@ -510,7 +620,8 @@ window.addEventListener("popstate", () => {
 
 function showSurface(id) {
   document.querySelectorAll(".surface").forEach(s => s.classList.remove("active"));
-  document.getElementById("surface-" + id).classList.add("active");
+  const target = document.getElementById("surface-" + id);
+  if (target) target.classList.add("active");
 }
 
 function renderCurrentRoute() {
@@ -518,6 +629,10 @@ function renderCurrentRoute() {
   if (["/login","/register","/forgot-password"].includes(r)) {
     showSurface("auth"); renderAuth(r);
   } else if (r.startsWith("/app")) {
+    if (!STATE.authenticated) {
+      showSurface("auth"); renderAuth("/login");
+      return;
+    }
     showSurface("app"); renderAppShell(); renderAppModule();
   } else {
     showSurface("public"); renderPublicChrome(); renderPublicPage(r);
@@ -617,30 +732,48 @@ async function submitContact() {
   const email = document.getElementById("ctEmail").value.trim();
   const message = document.getElementById("ctMsg").value.trim();
   if (!full_name || !email || message.length < 5) return toast(t("err_req"));
-  if (IS_SERVER) {
-    try { await fetch("/api/public/contact", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, email, message}) }); } catch (e) {}
-  }
+  const res = await apiFetch("/api/public/contact", {
+    method: "POST",
+    skipAuthRedirect: true,
+    body: { full_name, email, message }
+  });
+  if (!res.ok) return toast(res.error || "Unable to send message right now. Please try again.");
   toast("Message recorded. Thank you for contacting NEXORA OS.");
   document.getElementById("ctMsg").value = "";
 }
 
-/* ==================== AUTHENTICATION (HONEST PROVIDER AVAILABILITY) ==================== */
+/* ==================== AUTHENTICATION (STRICT SERVER-VERIFIED SESSIONS) ==================== */
+function showAuthAlert(msg) {
+  const err = document.getElementById("authAlert");
+  if (!err) return;
+  if (msg) {
+    err.style.display = "block";
+    err.textContent = msg;
+  } else {
+    err.style.display = "none";
+    err.textContent = "";
+  }
+}
+
 function renderAuth(route) {
   const root = document.getElementById("authRoot");
   const p = STATE.authProviders;
+  const notice = STATE.authNotice || "";
+  STATE.authNotice = "";
+
   if (route === "/register") {
     document.title = "Create Workspace — NEXORA OS";
     root.innerHTML = `<div class="auth-card">
       <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">Back to Home</button></div>
       <h1 style="font-size:22px;margin-bottom:4px">Create Your Workspace</h1>
       <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Includes a 30-day free Growth workspace trial. No card required.</p>
-      <div id="authAlert" class="alert-box" style="display:none" role="alert"></div>
+      <div id="authAlert" class="alert-box" style="display:${notice ? "block" : "none"}" role="alert">${escHtml(notice)}</div>
       <div class="field"><label for="rName">Full Name</label><input id="rName" autocomplete="name" /></div>
       <div class="field"><label for="rComp">Company or Workspace Name</label><input id="rComp" autocomplete="organization" /></div>
       <div class="field"><label for="rEmail">Work Email</label><input id="rEmail" type="email" autocomplete="email" /></div>
       <div class="field"><label for="rPass">Password (min 8 characters)</label><input id="rPass" type="password" autocomplete="new-password" /></div>
       <div class="field"><label for="rPass2">Confirm Password</label><input id="rPass2" type="password" autocomplete="new-password" /></div>
-      <button class="btn btn-primary" style="width:100%" onclick="doRegister()">Create Workspace</button>
+      <button id="rSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doRegister()">Create Workspace</button>
       <p style="margin-top:14px;font-size:13px;text-align:center;color:var(--muted)">Already have an account? <button class="nav-link" style="padding:2px 6px" onclick="navigate('/login')">Sign In</button></p>
     </div>`;
   } else if (route === "/forgot-password") {
@@ -648,23 +781,24 @@ function renderAuth(route) {
     root.innerHTML = `<div class="auth-card">
       <h1 style="font-size:22px;margin-bottom:6px">Recover Your Account</h1>
       <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Enter your email address. If an account exists, a time-limited reset token will be issued.</p>
+      <div id="authAlert" class="alert-box" style="display:none" role="alert"></div>
       <div class="field"><label for="fEmail">Email Address</label><input id="fEmail" type="email" /></div>
-      <button class="btn btn-primary" style="width:100%" onclick="toast('If an account matches that email, recovery instructions have been prepared.')">Request Recovery</button>
+      <button class="btn btn-primary" style="width:100%" onclick="doPasswordResetRequest()">Request Recovery</button>
       <p style="margin-top:14px;text-align:center"><button class="nav-link" onclick="navigate('/login')">Back to Sign In</button></p>
     </div>`;
   } else {
     document.title = "Sign In — NEXORA OS";
     const provRow = (key, label) => p[key]?.available
-      ? `<button class="btn" style="width:100%;margin-top:8px" onclick="toast('Redirecting to ${label}...')">${label}</button>`
-      : `<div style="font-size:12px;color:var(--muted);padding:7px 10px;border:1px dashed var(--border);border-radius:9px;margin-top:8px"><strong>${label}:</strong> Not yet configured by admin.</div>`;
+      ? `<button class="btn" style="width:100%;margin-top:8px" onclick="toast('Redirecting to ${escHtml(label)}...')">${escHtml(label)}</button>`
+      : `<div style="font-size:12px;color:var(--muted);padding:7px 10px;border:1px dashed var(--border);border-radius:9px;margin-top:8px"><strong>${escHtml(label)}:</strong> Not yet configured by admin.</div>`;
     root.innerHTML = `<div class="auth-card">
       <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">Back to Home</button></div>
       <h1 style="font-size:22px;margin-bottom:4px">Sign In</h1>
       <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Sessions use secure HttpOnly cookies (no tokens in localStorage).</p>
-      <div id="authAlert" class="alert-box" style="display:none" role="alert"></div>
+      <div id="authAlert" class="alert-box" style="display:${notice ? "block" : "none"}" role="alert">${escHtml(notice)}</div>
       <div class="field"><label for="lEmail">Email Address</label><input id="lEmail" type="email" autocomplete="email" /></div>
       <div class="field"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" /></div>
-      <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In with Email</button>
+      <button id="lSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In with Email</button>
       <div style="margin-top:12px">${provRow("phone_otp","Phone Number (SMS OTP)")}${provRow("google_oauth","Google Sign-In")}${provRow("facebook_oauth","Facebook Sign-In")}</div>
       <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:13px">
         <button class="nav-link" onclick="navigate('/forgot-password')">Forgot password?</button>
@@ -674,30 +808,63 @@ function renderAuth(route) {
   }
 }
 
+async function doPasswordResetRequest() {
+  const email = (document.getElementById("fEmail")?.value || "").trim();
+  if (!email) { showAuthAlert(t("err_req")); return; }
+  showAuthAlert("");
+  const res = await apiFetch("/api/auth/password-reset/request", {
+    method: "POST",
+    skipAuthRedirect: true,
+    body: { email }
+  });
+  if (!res.ok) {
+    showAuthAlert(res.error);
+    return;
+  }
+  toast("If an account matches that email, recovery instructions have been prepared.");
+}
+
 async function doLogin() {
   const email = document.getElementById("lEmail").value.trim();
   const password = document.getElementById("lPass").value;
-  const err = document.getElementById("authAlert");
-  if (!email || !password) { err.style.display = "block"; err.textContent = t("err_req"); return; }
-  err.style.display = "none";
-  if (IS_SERVER) {
-    try {
-      const r = await fetch("/api/v6/auth/login", { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/json"}, body: JSON.stringify({email, password}) });
-      const d = await r.json();
-      if (!r.ok) { err.style.display = "block"; err.textContent = d.detail || "Unable to sign in. Check your email and password."; return; }
-      STATE.authenticated = true; STATE.user = d.user;
-      navigate("/app/dashboard"); return;
-    } catch (e) {
-      err.style.display = "block"; err.textContent = "Unable to reach the sign-in service. Please try again.";
+  if (!email || !password) { showAuthAlert(t("err_req")); return; }
+  showAuthAlert("");
+  const btn = document.getElementById("lSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "Signing in..."; }
+
+  try {
+    const res = await apiFetch("/api/v6/auth/login", {
+      method: "POST",
+      skipAuthRedirect: true,
+      body: { email, password }
+    });
+    if (!res.ok) {
+      clearAuthState();
+      showAuthAlert(res.error || "Unable to sign in. Check your email and password.");
       return;
     }
-    err.style.display = "block"; err.textContent = "Server sign-in is required for this workspace.";
-    return;
+    if (res.data && res.data.requires_2fa) {
+      clearAuthState();
+      showAuthAlert(res.data.message || "2FA verification is required for this account.");
+      return;
+    }
+    if (!res.data || !res.data.user || !res.data.user.id) {
+      clearAuthState();
+      showAuthAlert("Unexpected sign-in response from server. Please try again.");
+      return;
+    }
+    // Confirm the HttpOnly session cookie was persisted and accepted by /api/auth/me
+    const sessionCheck = await validateServerSession();
+    if (!sessionCheck.ok) {
+      clearAuthState();
+      showAuthAlert("Sign-in succeeded, but your browser did not retain the session cookie. Please allow same-site cookies and try again.");
+      return;
+    }
+    toast("Signed in successfully.");
+    navigate("/app/dashboard");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Sign In with Email"; }
   }
-  STATE.authenticated = true;
-  STATE.user = { full_name: email.split("@")[0], email, role: "owner" };
-  toast("Signed in to interactive workspace.");
-  navigate("/app/dashboard");
 }
 
 async function doRegister() {
@@ -706,40 +873,128 @@ async function doRegister() {
   const email = document.getElementById("rEmail").value.trim();
   const password = document.getElementById("rPass").value;
   const confirm_password = document.getElementById("rPass2").value;
-  const err = document.getElementById("authAlert");
-  if (!full_name || !company_name || !email) { err.style.display = "block"; err.textContent = t("err_req"); return; }
-  if (password.length < 8) { err.style.display = "block"; err.textContent = t("err_pw_len"); return; }
-  if (password !== confirm_password) { err.style.display = "block"; err.textContent = t("err_pw_match"); return; }
-  err.style.display = "none";
-  if (!IS_SERVER) {
-    err.style.display = "block"; err.textContent = "Workspace creation requires the live server. Please open this site on its Render URL.";
-    return;
-  }
+  if (!full_name || !company_name || !email) { showAuthAlert(t("err_req")); return; }
+  if (password.length < 8) { showAuthAlert(t("err_pw_len")); return; }
+  if (password !== confirm_password) { showAuthAlert(t("err_pw_match")); return; }
+  showAuthAlert("");
+  const btn = document.getElementById("rSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "Creating workspace..."; }
+
   try {
-    const r = await fetch("/api/v6/auth/register", { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, company_name, email, password, confirm_password, terms_accepted: true}) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { err.style.display = "block"; err.textContent = d.detail || "Registration could not be completed. Please try again."; return; }
-    if (!d.user || !d.user.org_id) { err.style.display = "block"; err.textContent = "The server did not confirm workspace creation. Please try again."; return; }
-    STATE.authenticated = true; STATE.user = d.user;
-    STATE.orgs = [{ id: d.user.org_id, name: company_name, role: "owner" }];
-    STATE.activeOrgId = d.user.org_id;
-    STATE.loadedRoutes = {};
-    toast("Workspace created on the server.");
+    const res = await apiFetch("/api/v6/auth/register", {
+      method: "POST",
+      skipAuthRedirect: true,
+      body: { full_name, company_name, email, password, confirm_password, terms_accepted: true }
+    });
+    if (!res.ok) {
+      clearAuthState();
+      showAuthAlert(res.error || "Registration could not be completed.");
+      return;
+    }
+    if (!res.data || !res.data.user || !res.data.user.id || !res.data.user.org_id) {
+      clearAuthState();
+      showAuthAlert("Registration response was incomplete. Please try signing in or retry.");
+      return;
+    }
+    // Verify the server created a real HttpOnly cookie session before entering the workspace
+    const sessionCheck = await validateServerSession();
+    if (!sessionCheck.ok) {
+      clearAuthState();
+      showAuthAlert("Account was created, but your session cookie could not be verified. Please allow same-site cookies and sign in.");
+      return;
+    }
+    toast("Workspace created!");
     navigate("/app/dashboard");
-  } catch (e) {
-    err.style.display = "block";
-    err.textContent = "Could not reach the registration service. Wait for the server to wake, then try again. No workspace was created.";
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Create Workspace"; }
   }
 }
+
 async function logoutSession() {
-  if (IS_SERVER) { try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {} }
-  STATE.authenticated = false; STATE.user = null;
+  await apiFetch("/api/auth/logout", { method: "POST", skipAuthRedirect: true });
+  clearAuthState();
   toast("Signed out safely.");
   navigate("/login");
 }
 
-/* ==================== WORKSPACE SHELL & MODULES ==================== */
+/* ==================== WORKSPACE SHELL, LIVE DATA LOADERS & MODULES ==================== */
 function toggleMobileSidebar() { document.getElementById("appSidebar").classList.toggle("mobile-open"); }
+
+async function loadModuleData(route) {
+  if (!STATE.authenticated || !IS_SERVER) return;
+  STATE.loadingModule = true;
+  if (route === "/app/dashboard") {
+    const [sumRes, subRes] = await Promise.all([
+      apiFetch("/api/dashboard/summary"),
+      apiFetch("/api/billing/subscription")
+    ]);
+    STATE.loadingModule = false;
+    if (sumRes.unauthorized || subRes.unauthorized || !STATE.authenticated) return;
+    if (sumRes.ok && sumRes.data) STATE.summary = sumRes.data;
+    if (subRes.ok && subRes.data) {
+      STATE.trial = {
+        status: subRes.data.status || "starter_limited",
+        plan_id: subRes.data.plan_id || "starter",
+        days_remaining: subRes.data.trial_days_remaining || 0,
+        can_start_trial: !!subRes.data.can_start_trial,
+        start_at: subRes.data.trial_start_at ? String(subRes.data.trial_start_at).slice(0, 10) : null,
+        end_at: subRes.data.trial_end_at ? String(subRes.data.trial_end_at).slice(0, 10) : null
+      };
+    }
+    if (STATE.route === "/app/dashboard") renderAppModule();
+  } else if (route === "/app/projects") {
+    const [projRes, taskRes] = await Promise.all([
+      apiFetch("/api/projects"),
+      apiFetch("/api/tasks")
+    ]);
+    STATE.loadingModule = false;
+    if (projRes.unauthorized || taskRes.unauthorized || !STATE.authenticated) return;
+    if (projRes.ok && Array.isArray(projRes.data)) STATE.data.projects = projRes.data;
+    if (taskRes.ok && Array.isArray(taskRes.data)) STATE.data.tasks = taskRes.data;
+    if (STATE.route === "/app/projects") renderAppModule();
+  } else if (route === "/app/crm") {
+    const [cRes, lRes] = await Promise.all([
+      apiFetch("/api/customers"),
+      apiFetch("/api/leads")
+    ]);
+    STATE.loadingModule = false;
+    if (cRes.unauthorized || lRes.unauthorized || !STATE.authenticated) return;
+    if (cRes.ok && Array.isArray(cRes.data)) STATE.data.customers = cRes.data;
+    if (lRes.ok && Array.isArray(lRes.data)) STATE.data.leads = lRes.data;
+    if (STATE.route === "/app/crm") renderAppModule();
+  } else if (route === "/app/billing") {
+    const [subRes, invRes] = await Promise.all([
+      apiFetch("/api/billing/subscription"),
+      apiFetch("/api/billing/invoices")
+    ]);
+    STATE.loadingModule = false;
+    if (subRes.unauthorized || invRes.unauthorized || !STATE.authenticated) return;
+    if (subRes.ok && subRes.data) {
+      STATE.trial = {
+        status: subRes.data.status || "starter_limited",
+        plan_id: subRes.data.plan_id || "starter",
+        days_remaining: subRes.data.trial_days_remaining || 0,
+        can_start_trial: !!subRes.data.can_start_trial,
+        start_at: subRes.data.trial_start_at ? String(subRes.data.trial_start_at).slice(0, 10) : null,
+        end_at: subRes.data.trial_end_at ? String(subRes.data.trial_end_at).slice(0, 10) : null
+      };
+    }
+    if (invRes.ok && invRes.data && Array.isArray(invRes.data.invoices)) {
+      STATE.invoices = invRes.data.invoices;
+    }
+    if (STATE.route === "/app/billing") renderAppModule();
+  } else if (route === "/app/ai-agents") {
+    const res = await apiFetch("/api/ai/agents/search");
+    STATE.loadingModule = false;
+    if (res.unauthorized || !STATE.authenticated) return;
+    if (res.ok && res.data && Array.isArray(res.data.agents)) {
+      STATE.aiAgents = res.data.agents;
+    }
+    if (STATE.route === "/app/ai-agents") renderAppModule();
+  } else {
+    STATE.loadingModule = false;
+  }
+}
 
 function renderAppShell() {
   const nav = [
@@ -752,26 +1007,36 @@ function renderAppShell() {
   document.getElementById("sidebarNav").innerHTML = nav.map(([p, lbl]) =>
     `<button class="side-btn" ${STATE.route === p ? 'aria-current="page"' : ""} onclick="navigate('${p}');document.getElementById('appSidebar').classList.remove('mobile-open')"><span>${lbl}</span></button>`
   ).join("");
-  const curOrg = STATE.orgs.find(o => o.id == STATE.activeOrgId) || STATE.orgs[0];
+  const curOrg = STATE.orgs.find(o => o.id == STATE.activeOrgId) || STATE.orgs[0] || { id: 0, name: "Workspace", role: "owner" };
   document.getElementById("sideOrgTitle").textContent = curOrg.name;
-  document.getElementById("orgSwitchSel").innerHTML = STATE.orgs.map(o => `<option value="${o.id}" ${o.id == STATE.activeOrgId ? "selected" : ""}>${o.name} (${o.role})</option>`).join("") + `<option value="__new__">+ New Workspace</option>`;
+  document.getElementById("orgSwitchSel").innerHTML = STATE.orgs.map(o => `<option value="${o.id}" ${o.id == STATE.activeOrgId ? "selected" : ""}>${escHtml(o.name)} (${escHtml(o.role)})</option>`).join("") + `<option value="__new__">+ New Workspace</option>`;
   document.getElementById("demoToggleBtn").textContent = STATE.demoLoaded ? t("demo_clear") : t("demo_load");
   document.getElementById("topLogoutBtn").textContent = t("sign_out");
   const curItem = nav.find(x => x[0] === STATE.route);
   document.getElementById("appBreadcrumb").textContent = curItem ? curItem[1] : "Workspace";
 }
 
-function handleOrgSwitch(val) {
+async function handleOrgSwitch(val) {
   if (val === "__new__") {
-    const nid = STATE.orgs.length + 1;
-    STATE.orgs.push({ id: nid, name: "Workspace " + nid, role: "owner" });
-    STATE.activeOrgId = nid;
-    toast("Created isolated Workspace " + nid);
+    const name = "Workspace " + (STATE.orgs.length + 1);
+    const res = await apiFetch("/api/orgs/create", { method: "POST", body: { name, industry: "General" } });
+    if (res.unauthorized || !STATE.authenticated) return;
+    if (!res.ok || !res.data) { toast(res.error || "Could not create workspace."); renderAppShell(); return; }
+    const sw = await apiFetch(`/api/orgs/switch/${res.data.id}`, { method: "POST" });
+    if (sw.unauthorized || !STATE.authenticated) return;
+    if (!sw.ok) { toast(sw.error || "Created workspace, but switching failed."); return; }
+    await validateServerSession();
+    toast("Created isolated " + name);
   } else {
-    STATE.activeOrgId = Number(val);
+    const targetId = Number(val);
+    const sw = await apiFetch(`/api/orgs/switch/${targetId}`, { method: "POST" });
+    if (sw.unauthorized || !STATE.authenticated) return;
+    if (!sw.ok) { toast(sw.error || "Could not switch workspace."); renderAppShell(); return; }
+    await validateServerSession();
     toast("Switched active workspace.");
   }
-  renderAppShell(); renderAppModule();
+  renderAppShell();
+  loadModuleData(STATE.route);
 }
 
 function toggleDemoData() {
@@ -781,11 +1046,12 @@ function toggleDemoData() {
     STATE.data.finance = [{ type: "INCOME", category: "Sample Retainer", amount: 95000 }, { type: "EXPENSE", category: "Sample Cloud Cost", amount: 12000 }];
     STATE.data.tasks = [{ title: "Review onboarding checklist (Sample)", status: "todo" }];
     STATE.demoLoaded = true;
-    toast("Clearly labelled demo data loaded.");
+    toast("Clearly labelled demo data loaded (preview only — not saved to database).");
   } else {
-    STATE.data = { customers: [], leads: [], tasks: [], finance: [], tickets: [], team: [] };
     STATE.demoLoaded = false;
+    STATE.data = { customers: [], leads: [], projects: [], tasks: [], finance: [], tickets: [], team: [] };
     toast("Demo data cleared.");
+    loadModuleData(STATE.route);
   }
   renderAppShell(); renderAppModule();
 }
@@ -799,57 +1065,124 @@ function askConfirm(title, msg, cb) {
 function closeConfirm() { document.getElementById("confirmModal").classList.remove("open"); STATE.confirmCb = null; }
 function runConfirmedAction() { const fn = STATE.confirmCb; closeConfirm(); if (fn) fn(); }
 
+async function createProjectFromUi() {
+  const name = (document.getElementById("newProjName")?.value || "").trim();
+  const status = document.getElementById("newProjStatus")?.value || "ACTIVE";
+  if (!name) return toast("Please enter a project name.");
+  const res = await apiFetch("/api/projects", { method: "POST", body: { name, status } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create project.");
+  toast("Project created.");
+  loadModuleData("/app/projects");
+}
+
+async function createCustomerFromUi() {
+  const name = (document.getElementById("newCustName")?.value || "").trim();
+  const company = (document.getElementById("newCustCompany")?.value || "").trim();
+  const email = (document.getElementById("newCustEmail")?.value || "").trim();
+  if (!name) return toast("Please enter a customer name.");
+  const res = await apiFetch("/api/customers", { method: "POST", body: { name, company, email } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create customer.");
+  toast("Customer saved.");
+  loadModuleData("/app/crm");
+}
+
 function renderAppModule() {
   const root = document.getElementById("appRoot");
   const r = STATE.route;
   const d = STATE.data;
-  const rev = d.finance.filter(x => (x.type || x.record_type) === "INCOME").reduce((s, x) => s + Number(x.amount || 0), 0);
-  const exp = d.finance.filter(x => (x.type || x.record_type) === "EXPENSE").reduce((s, x) => s + Number(x.amount || 0), 0);
-  if (IS_SERVER && STATE.authenticated && ["/app/dashboard","/app/crm","/app/projects","/app/finance","/app/support","/app/team","/app/ai-agents"].includes(r) && !STATE.loadedRoutes[r]) {
-    root.innerHTML = '<div class="card" role="status">Loading workspace data…</div>';
-    loadWorkspaceRoute(r).then(() => { if (STATE.route === r) renderAppModule(); }).catch(e => { if (STATE.route !== r) return; delete STATE.loadedRoutes[r]; root.innerHTML = '<div class="card"><h2>Could not load this workspace section</h2><p>' + String(e.message || "API request failed.").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])) + '</p><button class="btn btn-primary" onclick="STATE.loadedRoutes[STATE.route]=false;renderAppModule()">Retry</button></div>'; });
-    return;
-  }
+  const s = STATE.summary;
+  const custCount = STATE.demoLoaded ? d.customers.length : (s?.total_customers ?? d.customers.length);
+  const leadCount = STATE.demoLoaded ? d.leads.length : (s?.total_leads ?? d.leads.length);
+  const projCount = STATE.demoLoaded ? d.projects.length : (s?.active_projects ?? d.projects.length);
+  const netProfit = STATE.demoLoaded
+    ? (d.finance.filter(x => x.type === "INCOME").reduce((acc, x) => acc + x.amount, 0) - d.finance.filter(x => x.type === "EXPENSE").reduce((acc, x) => acc + x.amount, 0))
+    : (s?.net_profit ?? 0);
 
   if (r === "/app/dashboard") {
     document.title = t("side_dashboard") + " — NEXORA OS";
     const trialHtml = STATE.trial.can_start_trial
       ? `<div class="trial-banner"><span>${t("trial_banner")}</span><button class="btn btn-primary" onclick="startTrialUi()">${t("start_trial")}</button></div>`
       : STATE.trial.status === "trialing"
-        ? `<div class="trial-banner"><span><strong>Growth Trial Active:</strong> ${STATE.trial.days_remaining} days remaining (ends ${STATE.trial.end_at}). Your data is never deleted when the trial ends.</span><button class="btn" onclick="navigate('/app/billing')">Manage Plan</button></div>`
+        ? `<div class="trial-banner"><span><strong>Growth Trial Active:</strong> ${STATE.trial.days_remaining} days remaining (ends ${escHtml(STATE.trial.end_at)}). Your data is never deleted when the trial ends.</span><button class="btn" onclick="navigate('/app/billing')">Manage Plan</button></div>`
         : "";
-    const isEmpty = !d.customers.length && !d.leads.length && !d.finance.length;
+    const isEmpty = !custCount && !leadCount && !projCount && !netProfit;
     root.innerHTML = trialHtml + `
       <div class="sec-head"><h1>${t("w_kpi")}</h1>${STATE.demoLoaded ? `<span class="badge warn">DEMO DATA ACTIVE</span>` : `<span class="badge ok">Real Workspace Data</span>`}</div>
-      ${isEmpty ? `<div class="empty" style="margin-bottom:16px"><p style="margin-bottom:12px">${t("empty_dash")}</p><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="navigate('/app/crm')">Add First Customer</button><button class="btn" onclick="navigate('/app/ai-agents')">Explore AI Agents</button></div></div>` : ""}
+      ${isEmpty ? `<div class="empty" style="margin-bottom:16px"><p style="margin-bottom:12px">${t("empty_dash")}</p><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="navigate('/app/crm')">Add First Customer</button><button class="btn" onclick="navigate('/app/projects')">Create First Project</button><button class="btn" onclick="navigate('/app/ai-agents')">Explore AI Agents</button></div></div>` : ""}
       <div class="grid-4" style="margin-bottom:16px">
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Customers</div><div style="font-size:26px;font-weight:800;margin-top:4px">${d.customers.length}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Active Leads</div><div style="font-size:26px;font-weight:800;margin-top:4px">${d.leads.length}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Actual Net Profit</div><div style="font-size:26px;font-weight:800;margin-top:4px">₹${(rev - exp).toLocaleString("en-IN")}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Current Plan</div><div style="font-size:20px;font-weight:800;margin-top:6px;text-transform:capitalize">${STATE.trial.plan_id} (${STATE.trial.status})</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Customers</div><div style="font-size:26px;font-weight:800;margin-top:4px">${custCount}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Active Leads</div><div style="font-size:26px;font-weight:800;margin-top:4px">${leadCount}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Active Projects</div><div style="font-size:26px;font-weight:800;margin-top:4px">${projCount}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Actual Net Profit</div><div style="font-size:26px;font-weight:800;margin-top:4px">₹${Number(netProfit).toLocaleString("en-IN")}</div></div>
       </div>
       <div class="card"><h2 style="font-size:16px;margin-bottom:10px">${t("w_checklist")}</h2>
         <div style="display:flex;flex-direction:column;gap:8px;font-size:13.5px">
-          <div><span class="badge ${d.customers.length?"ok":"warn"}">${d.customers.length?"Done":"Next"}</span> Add your first customer in CRM &amp; Leads</div>
+          <div><span class="badge ${custCount?"ok":"warn"}">${custCount?"Done":"Next"}</span> Add your first customer in CRM &amp; Leads</div>
+          <div><span class="badge ${projCount?"ok":"warn"}">${projCount?"Done":"Next"}</span> Create a project in Projects &amp; Tasks</div>
           <div><span class="badge ${!STATE.trial.can_start_trial?"ok":"warn"}">${!STATE.trial.can_start_trial?"Done":"Next"}</span> Start your 30-day free workspace trial or review plans</div>
           <div><span class="badge ok">Ready</span> Choose from 9 accessible themes and English/Hindi in Preferences</div>
         </div>
       </div>`;
   }
+  else if (r === "/app/projects") {
+    document.title = t("side_projects") + " — NEXORA OS";
+    const projects = STATE.data.projects || [];
+    const tasks = STATE.data.tasks || [];
+    root.innerHTML = `
+      <div class="sec-head"><h1>${t("side_projects")}</h1><span class="badge ok">${projects.length} projects • ${tasks.length} tasks</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:10px">Create Project</h2>
+        <div class="grid-3">
+          <div><label for="newProjName">Project Name</label><input id="newProjName" placeholder="e.g. Website Relaunch" /></div>
+          <div><label for="newProjStatus">Status</label><select id="newProjStatus"><option value="ACTIVE">Active</option><option value="PLANNING">Planning</option><option value="COMPLETED">Completed</option></select></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="createProjectFromUi()">Add Project</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2 style="font-size:15px;margin-bottom:10px">Workspace Projects</h2>
+        ${projects.length
+          ? `<table><thead><tr><th>Name</th><th>Status</th><th>Progress</th></tr></thead><tbody>${projects.map(p => `<tr><td>${escHtml(p.name)}</td><td><span class="badge ok">${escHtml(p.status || "ACTIVE")}</span></td><td>${Number(p.progress_pct || 0)}%</td></tr>`).join("")}</tbody></table>`
+          : `<div class="empty">No projects yet. Add your first project above to track milestones and tasks.</div>`}
+      </div>`;
+  }
+  else if (r === "/app/crm") {
+    document.title = t("side_crm") + " — NEXORA OS";
+    const customers = STATE.data.customers || [];
+    root.innerHTML = `
+      <div class="sec-head"><h1>${t("side_crm")}</h1><span class="badge ok">${customers.length} customers</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:10px">Add Customer</h2>
+        <div class="grid-3">
+          <div><label for="newCustName">Full Name</label><input id="newCustName" placeholder="Customer name" /></div>
+          <div><label for="newCustCompany">Company</label><input id="newCustCompany" placeholder="Company name" /></div>
+          <div><label for="newCustEmail">Email</label><input id="newCustEmail" type="email" placeholder="name@company.com" /></div>
+        </div>
+        <div style="margin-top:10px"><button class="btn btn-primary" onclick="createCustomerFromUi()">Save Customer</button></div>
+      </div>
+      <div class="card">
+        <h2 style="font-size:15px;margin-bottom:10px">Customer Directory</h2>
+        ${customers.length
+          ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th></tr></thead><tbody>${customers.map(c => `<tr><td>${escHtml(c.name)}</td><td>${escHtml(c.company || "")}</td><td>${escHtml(c.email || "")}</td></tr>`).join("")}</tbody></table>`
+          : `<div class="empty">No customers recorded yet.</div>`}
+      </div>`;
+  }
   else if (r === "/app/ai-agents") {
     document.title = t("side_ai") + " — NEXORA OS";
     const f = STATE.aiFilter;
-    const matched = AGENTS_DATA.filter(a => {
-      if (f.q && !`${a.name} ${a.role} ${a.category} ${a.capabilities.join(" ")}`.toLowerCase().includes(f.q.toLowerCase())) return false;
+    const pool = STATE.aiAgents && STATE.aiAgents.length ? STATE.aiAgents : AGENTS_DATA;
+    const matched = pool.filter(a => {
+      if (f.q && !`${a.name} ${a.role} ${a.category} ${(a.capabilities || []).join(" ")}`.toLowerCase().includes(f.q.toLowerCase())) return false;
       if (f.category && a.category !== f.category) return false;
-      if (f.capability && !a.capabilities.includes(f.capability)) return false;
+      if (f.capability && !(a.capabilities || []).includes(f.capability)) return false;
       return true;
     });
     root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_ai")}</h1><span class="badge ok">${matched.length} of ${AGENTS_DATA.length} shown</span></div>
+      <div class="sec-head"><h1>${t("side_ai")}</h1><span class="badge ok">${matched.length} of ${pool.length} shown</span></div>
       <div class="card" style="margin-bottom:16px">
         <div class="grid-3">
-          <div><label for="aiSearchInp">Search Agents</label><input id="aiSearchInp" value="${f.q}" placeholder="${t("ai_search_ph")}" oninput="STATE.aiFilter.q=this.value;renderAppModule()" /></div>
+          <div><label for="aiSearchInp">Search Agents</label><input id="aiSearchInp" value="${escHtml(f.q)}" placeholder="${t("ai_search_ph")}" oninput="STATE.aiFilter.q=this.value;renderAppModule()" /></div>
           <div><label for="aiCatSel">Category</label><select id="aiCatSel" onchange="STATE.aiFilter.category=this.value;renderAppModule()">
             <option value="">All Categories</option>${["Revenue","Growth","Finance","Analytics","Support","Operations"].map(c => `<option value="${c}" ${f.category===c?"selected":""}>${c}</option>`).join("")}
           </select></div>
@@ -860,85 +1193,10 @@ function renderAppModule() {
         <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${t("clear_filters")}</button></div>
       </div>
       ${matched.length ? `<div class="grid-3">${matched.map(a => `<div class="card">
-        <div class="sec-head"><strong>${a.name}</strong><span class="badge ok">${a.status}</span></div>
-        <p style="font-size:13.5px;color:var(--muted);margin-bottom:10px">${a.role}</p>
-        <div style="display:flex;gap:5px;flex-wrap:wrap">${a.capabilities.map(c => `<span class="badge">${c}</span>`).join("")}</div>
+        <div class="sec-head"><strong>${escHtml(a.name)}</strong><span class="badge ok">${escHtml(a.status)}</span></div>
+        <p style="font-size:13.5px;color:var(--muted);margin-bottom:10px">${escHtml(a.role)}</p>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">${(a.capabilities || []).map(c => `<span class="badge">${escHtml(c)}</span>`).join("")}</div>
       </div>`).join("")}</div>` : `<div class="empty"><p style="margin-bottom:12px">${t("ai_no_match")}</p><button class="btn btn-primary" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${t("clear_filters")}</button></div>`}`;
-  }
-  else if (r === "/app/crm") {
-    document.title = t("side_crm") + " — NEXORA OS";
-    const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
-    root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_crm")}</h1><span class="badge ok">Live PostgreSQL data</span></div>
-      <div class="grid-2">
-        <section class="card"><h2>Add customer</h2><div class="form-grid">
-          <input id="newCustomerName" placeholder="Customer name" aria-label="Customer name">
-          <input id="newCustomerCompany" placeholder="Company" aria-label="Company">
-          <input id="newCustomerEmail" type="email" placeholder="Email" aria-label="Email">
-          <input id="newCustomerPhone" placeholder="Phone" aria-label="Phone">
-        </div><button class="btn btn-primary" onclick="submitWorkspaceAction('customer')">Save customer</button></section>
-        <section class="card"><h2>Add lead</h2><div class="form-grid">
-          <input id="newLeadName" placeholder="Lead name" aria-label="Lead name">
-          <input id="newLeadCompany" placeholder="Company" aria-label="Lead company">
-          <input id="newLeadEmail" placeholder="Contact email or phone" aria-label="Lead contact">
-          <input id="newLeadValue" type="number" min="0" placeholder="Estimated value" aria-label="Estimated value">
-          <input id="newLeadMessage" placeholder="Notes" aria-label="Lead notes">
-        </div><button class="btn btn-primary" onclick="submitWorkspaceAction('lead')">Save lead</button></section>
-      </div>
-      <section class="card" style="margin-top:16px"><h2>Customers (${d.customers.length})</h2>${d.customers.length ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th></tr></thead><tbody>${d.customers.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.company)}</td><td>${esc(x.email)}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No customers yet.</p>'}</section>
-      <section class="card" style="margin-top:16px"><h2>Leads (${d.leads.length})</h2>${d.leads.length ? `<table><thead><tr><th>Name</th><th>Company</th><th>Status</th><th>Value</th></tr></thead><tbody>${d.leads.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.company)}</td><td>${esc(x.status)}</td><td>${esc(x.est_value)}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No leads yet.</p>'}</section>`;
-  }
-  else if (r === "/app/projects") {
-    document.title = t("side_projects") + " — NEXORA OS";
-    const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
-    root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_projects")}</h1><span class="badge ok">Live PostgreSQL data</span></div>
-      <div class="grid-2">
-        <section class="card"><h2>Create project</h2><input id="newProjectName" placeholder="Project name" aria-label="Project name"><button class="btn btn-primary" onclick="submitWorkspaceAction('project')">Save project</button></section>
-        <section class="card"><h2>Create task</h2><input id="newTaskTitle" placeholder="Task title" aria-label="Task title"><button class="btn btn-primary" onclick="submitWorkspaceAction('task')">Save task</button></section>
-      </div>
-      <section class="card" style="margin-top:16px"><h2>Projects (${d.projects.length})</h2>${d.projects.length ? `<table><thead><tr><th>Project</th><th>Status</th><th>Priority</th></tr></thead><tbody>${d.projects.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.status)}</td><td>${esc(x.priority)}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No projects yet.</p>'}</section>
-      <section class="card" style="margin-top:16px"><h2>Tasks (${d.tasks.length})</h2>${d.tasks.length ? `<table><thead><tr><th>Task</th><th>Status</th><th>Due</th></tr></thead><tbody>${d.tasks.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.status)}</td><td>${esc(x.due_date)}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No tasks yet.</p>'}</section>`;
-  }
-  else if (r === "/app/finance") {
-    document.title = t("side_finance") + " — NEXORA OS";
-    const records = d.finance;
-    const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
-    root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_finance")}</h1><span class="badge ok">Live PostgreSQL data</span></div>
-      <section class="card"><h2>Add finance record</h2><div class="form-grid">
-        <select id="newFinanceType" aria-label="Record type"><option value="INCOME">Income</option><option value="EXPENSE">Expense</option></select>
-        <input id="newFinanceCategory" placeholder="Category" aria-label="Category">
-        <input id="newFinanceAmount" type="number" min="0.01" step="0.01" placeholder="Amount" aria-label="Amount">
-        <input id="newFinanceDescription" placeholder="Description" aria-label="Description">
-      </div><button class="btn btn-primary" onclick="submitWorkspaceAction('finance')">Save record</button></section>
-      <section class="card" style="margin-top:16px"><h2>Records (${records.length})</h2>${records.length ? `<table><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th></tr></thead><tbody>${records.map(x=>`<tr><td>${esc(x.record_date)}</td><td>${esc(x.record_type)}</td><td>${esc(x.category)}</td><td>${esc(x.amount)}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No finance records yet.</p>'}</section>`;
-  }
-  else if (r === "/app/support") {
-    document.title = t("side_support") + " — NEXORA OS";
-    const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
-    root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_support")}</h1><span class="badge ok">Live PostgreSQL data</span></div>
-      <section class="card"><h2>Create support ticket</h2><div class="form-grid">
-        <input id="newTicketCustomer" placeholder="Customer name" aria-label="Customer name">
-        <input id="newTicketSubject" placeholder="Subject" aria-label="Subject">
-        <input id="newTicketDescription" placeholder="Describe the issue" aria-label="Description">
-      </div><button class="btn btn-primary" onclick="submitWorkspaceAction('ticket')">Create ticket</button></section>
-      <section class="card" style="margin-top:16px"><h2>Tickets (${d.tickets.length})</h2>${d.tickets.length ? `<table><thead><tr><th>Subject</th><th>Customer</th><th>Status</th><th>Priority</th></tr></thead><tbody>${d.tickets.map(x=>`<tr><td>${esc(x.subject)}</td><td>${esc(x.customer_name)}</td><td>${esc(x.status)}</td><td>${esc(x.priority)}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No tickets yet.</p>'}</section>`;
-  }
-  else if (r === "/app/team") {
-    document.title = t("side_team") + " — NEXORA OS";
-    const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
-    root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_team")}</h1><span class="badge ok">Workspace members</span></div>
-      <section class="card"><h2>Add a team member</h2><p>Creates a workspace account. Share the temporary password securely with that person.</p><div class="form-grid">
-        <input id="newTeamName" placeholder="Full name" aria-label="Full name">
-        <input id="newTeamEmail" type="email" placeholder="Email" aria-label="Email">
-        <select id="newTeamRole" aria-label="Role"><option value="member">Member</option><option value="admin">Admin</option><option value="manager">Manager</option><option value="employee">Employee</option><option value="viewer">Viewer</option></select>
-        <input id="newTeamDepartment" placeholder="Department" aria-label="Department">
-        <input id="newTeamPassword" type="password" minlength="8" placeholder="Temporary password (8+ characters)" aria-label="Temporary password">
-      </div><button class="btn btn-primary" onclick="submitWorkspaceAction('team')">Create team account</button></section>
-      <section class="card" style="margin-top:16px"><h2>Members (${d.team.length})</h2>${d.team.length ? `<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Status</th></tr></thead><tbody>${d.team.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.email)}</td><td>${esc(x.role)}</td><td>${esc(x.department)}</td><td>${x.is_active ? "Active" : "Inactive"}</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No team members yet.</p>'}</section>`;
   }
   else if (r === "/app/billing") {
     document.title = t("side_billing") + " — NEXORA OS";
@@ -947,7 +1205,7 @@ function renderAppModule() {
       <div class="grid-2" style="margin-bottom:16px">
         <div class="card">
           <h3>Workspace Plan &amp; 30-Day Free Trial</h3>
-          <p style="font-size:14px;color:var(--muted);margin:8px 0 14px">Plan: <strong style="text-transform:capitalize">${STATE.trial.plan_id}</strong> • Status: <strong>${STATE.trial.status}</strong>${STATE.trial.end_at ? ` • Ends: ${STATE.trial.end_at}` : ""}</p>
+          <p style="font-size:14px;color:var(--muted);margin:8px 0 14px">Plan: <strong style="text-transform:capitalize">${escHtml(STATE.trial.plan_id)}</strong> • Status: <strong>${escHtml(STATE.trial.status)}</strong>${STATE.trial.end_at ? ` • Ends: ${escHtml(STATE.trial.end_at)}` : ""}</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${STATE.trial.can_start_trial ? `<button class="btn btn-primary" onclick="startTrialUi()">Start 30-Day Growth Trial (No Card)</button>` : ""}
             <button class="btn" onclick="simulateSandboxCheckout()">Test Sandbox Checkout (Razorpay)</button>
@@ -956,7 +1214,7 @@ function renderAppModule() {
         </div>
         <div class="card">
           <h3>Billing History &amp; Receipts</h3>
-          ${STATE.invoices.length ? `<table><thead><tr><th>Ref</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead><tbody>${STATE.invoices.map(i => `<tr><td>${i.ref}</td><td>${i.plan}</td><td>₹${i.amount}</td><td><span class="badge ok">${i.status} (${i.mode})</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No billing invoices recorded yet.</div>`}
+          ${STATE.invoices.length ? `<table><thead><tr><th>Ref</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead><tbody>${STATE.invoices.map(i => `<tr><td>${escHtml(i.provider_ref || i.ref)}</td><td>${escHtml(i.plan_id || i.plan)}</td><td>₹${escHtml(i.amount)}</td><td><span class="badge ok">${escHtml(i.status)} (${escHtml(i.mode)})</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No billing invoices recorded yet.</div>`}
         </div>
       </div>`;
   }
@@ -977,30 +1235,39 @@ function renderAppModule() {
   else {
     document.title = "Workspace — NEXORA OS";
     root.innerHTML = `
-      <div class="sec-head"><h1>${document.getElementById("appBreadcrumb").textContent}</h1><button class="btn btn-primary" onclick="navigate('/app/dashboard')">Back to Dashboard</button></div>
-      <div class="card"><p style="font-size:14px;color:var(--muted)">This module is connected to the server-side PostgreSQL API with strict workspace isolation and audit logging. Use the top bar to switch workspaces, toggle English/Hindi, or test Demo Data.</p></div>`;
+      <div class="sec-head"><h1>${escHtml(document.getElementById("appBreadcrumb").textContent)}</h1><button class="btn btn-primary" onclick="navigate('/app/dashboard')">Back to Dashboard</button></div>
+      <div class="card"><p style="font-size:14px;color:var(--muted)">This module is connected to the server-side PostgreSQL API with strict workspace isolation and audit logging. Use the top bar to switch workspaces or toggle English/Hindi.</p></div>`;
   }
 }
 
-function startTrialUi() {
-  const end = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  STATE.trial = { status: "trialing", plan_id: "growth", days_remaining: 30, can_start_trial: false, start_at: new Date().toISOString().slice(0, 10), end_at: end };
-  toast("30-day Growth workspace trial started! Ends " + end + ".");
-  renderAppModule();
-}
-function simulateSandboxCheckout() {
-  const ref = "sbx_rzp_" + Math.random().toString(16).slice(2, 8);
-  STATE.invoices.unshift({ ref, plan: "growth", amount: "2,499", status: "sandbox_order", mode: "TEST" });
-  toast("Sandbox order created (" + ref + "). Live entitlements update only after verified webhook.");
-  renderAppModule();
-}
-function cancelSubUi() {
-  STATE.trial.status = "canceled";
-  toast("Cancellation scheduled. Your workspace data remains intact.");
-  renderAppModule();
+async function startTrialUi() {
+  const res = await apiFetch("/api/billing/trial/start", { method: "POST" });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) { toast(res.error || "Could not start trial."); return; }
+  toast("30-day Growth workspace trial started!");
+  loadModuleData(STATE.route);
 }
 
-// Init theme dropdowns and initial route
+async function simulateSandboxCheckout() {
+  const res = await apiFetch("/api/billing/checkout", {
+    method: "POST",
+    body: { plan_id: "growth", billing_cycle: "monthly", currency: "INR", provider: "razorpay", sandbox: true }
+  });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok || !res.data) { toast(res.error || "Sandbox checkout failed."); return; }
+  toast("Sandbox order created (" + (res.data.order_id || "test") + "). Live entitlements update only after verified webhook.");
+  loadModuleData("/app/billing");
+}
+
+async function cancelSubUi() {
+  const res = await apiFetch("/api/billing/cancel", { method: "POST" });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) { toast(res.error || "Could not schedule cancellation."); return; }
+  toast("Cancellation scheduled. Your workspace data remains intact.");
+  loadModuleData("/app/billing");
+}
+
+// Init theme dropdowns and startup session verification
 const thOpts = THEMES.map(th => `<option value="${th.id}">${th.name}</option>`).join("");
 document.getElementById("pubThemeSel").innerHTML = thOpts;
 document.getElementById("pubThemeSel").value = STATE.theme;
@@ -1009,12 +1276,37 @@ document.getElementById("appLangSel").value = STATE.lang;
 document.documentElement.setAttribute("data-theme", STATE.theme);
 document.documentElement.lang = STATE.lang;
 
-if (IS_SERVER) {
-  fetch("/api/auth/providers", {credentials:"same-origin"}).then(r => r.json()).then(d => { if (d.providers) STATE.authProviders = d.providers; }).catch(() => {});
-  loadAppSession();
-} else {
-  navigate("/", false);
+async function bootstrapApp() {
+  const initialPath = (IS_SERVER && location.pathname) ? location.pathname : "/";
+  if (IS_SERVER) {
+    apiFetch("/api/auth/providers", { skipAuthRedirect: true }).then(res => {
+      if (res.ok && res.data && res.data.providers) {
+        STATE.authProviders = res.data.providers;
+        if (STATE.route === "/login") renderAuth("/login");
+      }
+    });
+    if (initialPath.startsWith("/app")) {
+      // Never render private workspace data before /api/auth/me confirms the session
+      const check = await validateServerSession();
+      if (!check.ok) {
+        STATE.authNotice = check.unauthorized
+          ? "Please sign in to access your workspace."
+          : (check.error || "Unable to verify your session. Please sign in.");
+        STATE.route = "/login";
+        try { history.replaceState({ path: "/login" }, "", "/login"); } catch (e) {}
+        renderCurrentRoute();
+        return;
+      }
+      navigate(initialPath, false);
+      return;
+    }
+    navigate(initialPath, false);
+  } else {
+    navigate("/", false);
+  }
 }
+
+bootstrapApp();
 </script>
 </body>
 </html>
