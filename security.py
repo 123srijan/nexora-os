@@ -17,8 +17,16 @@ import secrets
 import time
 from typing import Any
 
-JWT_SECRET = os.environ.get("PRAVYA_JWT_SECRET", secrets.token_hex(32))
-ACCESS_TOKEN_TTL_SECONDS = int(os.environ.get("PRAVYA_TOKEN_TTL", "7200"))
+JWT_SECRET = (
+    os.environ.get("NEXORA_JWT_SECRET")
+    or os.environ.get("PRAVYA_JWT_SECRET")
+    or secrets.token_hex(32)
+)
+ACCESS_TOKEN_TTL_SECONDS = int(
+    os.environ.get("NEXORA_TOKEN_TTL")
+    or os.environ.get("PRAVYA_TOKEN_TTL")
+    or "7200"
+)
 SCRYPT_N = 16384
 SCRYPT_R = 8
 SCRYPT_P = 1
@@ -85,9 +93,9 @@ def _b64url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode((data + pad).encode("ascii"))
 
 
-def create_access_token(user_id: int, org_id: int, email: str, role: str) -> tuple[str, str, int]:
+def create_access_token(user_id: int, org_id: int, email: str, role: str, ttl_seconds: int | None = None) -> tuple[str, str, int]:
     now = int(time.time())
-    exp = now + ACCESS_TOKEN_TTL_SECONDS
+    exp = now + (ttl_seconds if ttl_seconds is not None else ACCESS_TOKEN_TTL_SECONDS)
     jti = secrets.token_hex(16)
     header = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
     payload = _b64url_encode(json.dumps({

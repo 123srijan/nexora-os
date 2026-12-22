@@ -67,8 +67,9 @@ def t02_production_rejects_sqlite_fallback():
 
 
 def t03_unauthenticated_private_app_blocked():
-    r = client.get("/app")
-    assert r.status_code == 401
+    r = client.get("/app", follow_redirects=False)
+    assert r.status_code in (302, 303, 307), f"Expected redirect, got {r.status_code}"
+    assert r.headers.get("location") == "/login"
     r2 = client.get("/api/customers")
     assert r2.status_code == 401
     # Public pages remain accessible
@@ -204,7 +205,7 @@ def t11_secure_logout_revokes_session():
     hdr = {"Authorization": f"Bearer {tok}"}
     assert client.get("/app", headers=hdr).status_code == 200
     assert client.post("/api/auth/logout", headers=hdr).status_code == 200
-    assert client.get("/app", headers=hdr).status_code == 401
+    assert client.get("/app", headers=hdr, follow_redirects=False).status_code == 302
     assert client.get("/api/customers", headers=hdr).status_code == 401
 
 
