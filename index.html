@@ -305,7 +305,7 @@ const I18N = {
     footer_note: "NEXORA OS — Unified Business Operating System. Workspace data is stored on the server in PostgreSQL in production.",
     side_dashboard: "Dashboard", side_ai: "AI Agents & Search", side_crm: "CRM & Leads",
     side_projects: "Projects & Tasks", side_finance: "Finance & Invoices", side_support: "Support Desk",
-    side_team: "Team & Roles", side_billing: "Trial & Billing", side_security: "Sign-In & Security",
+    side_team: "Team & Invitations", side_billing: "Trial & Billing", side_security: "Sign-In & Security",
     side_settings: "Themes & Preferences", sign_out: "Sign Out",
     demo_load: "Load Clearly Labelled Demo Data", demo_clear: "Clear Demo Data",
     w_kpi: "Business KPI Summary", w_chart: "Actual Revenue & Pipeline", w_tasks: "Upcoming Tasks", w_checklist: "First-Run Setup Checklist",
@@ -316,7 +316,48 @@ const I18N = {
     trial_banner: "30-Day Free Workspace Trial available — no payment method required, and your data is never deleted when the trial ends.",
     err_req: "Please fill in all required fields before continuing.",
     err_pw_match: "Password and Confirm Password do not match.",
-    err_pw_len: "Password must be at least 8 characters long."
+    err_pw_len: "Password must be at least 8 characters long.",
+    back_home: "Back to Home", back_sign_in: "Back to Sign In",
+    auth_sign_in_title: "Sign In", auth_sign_in_sub: "Sessions use secure HttpOnly cookies (no tokens in localStorage).",
+    auth_email: "Email Address", auth_work_email: "Work Email", auth_password: "Password",
+    auth_password_min: "Password (min 8 characters)", auth_confirm_pw: "Confirm Password",
+    auth_full_name: "Full Name", auth_company: "Company or Workspace Name",
+    auth_sign_in_btn: "Sign In with Email", auth_signing_in: "Signing in...",
+    auth_create_ws_title: "Create Your Workspace", auth_create_ws_sub: "Includes a 30-day free Growth workspace trial. No card required.",
+    auth_create_ws_btn: "Create Workspace", auth_creating_ws: "Creating workspace...",
+    auth_forgot_link: "Forgot password?", auth_create_link: "Create workspace", auth_have_acct: "Already have an account?",
+    auth_accept_invite_link: "Accept team invite",
+    auth_recover_title: "Recover Your Account", auth_recover_sub: "Enter your email address. If an account exists, a time-limited reset token will be issued.",
+    auth_recover_btn: "Request Recovery",
+    auth_invite_title: "Accept Team Invitation", auth_invite_sub: "Set your own password to join your team workspace. Invitation tokens expire and work once.",
+    auth_invite_token: "Invitation Token", auth_invite_btn: "Set Password & Join Workspace",
+    auth_not_configured: "Unavailable until configured by administrator.",
+    ai_open_btn: "Open Agent", ai_close_btn: "Close Chat", ai_prompt_ph: "Ask this agent about your live workspace data...",
+    ai_send_btn: "Send Prompt", ai_sending: "Running agent...", ai_facts_title: "Verified Database Facts",
+    ai_suggestions_title: "Generated Suggestions (Advisory)", ai_actions_title: "Actions Taken",
+    ai_empty_chat: "Select a prompt or ask a question to inspect live workspace records.",
+    ai_local_notice: "Local DB-grounded mode active: agents analyze your live PostgreSQL records without an external LLM. To connect an external AI provider, an administrator must set NEXORA_AI_PROVIDER and NEXORA_AI_API_KEY in server environment variables.",
+    ai_ext_notice: "External AI provider configured on server. Database facts remain separated from generated suggestions.",
+    crm_add_cust: "Add Customer", crm_save_cust: "Save Customer", crm_cust_dir: "Customer Directory",
+    crm_no_cust: "No customers recorded yet.", crm_cust_edit_note: "Note: Updating existing customer profiles requires a dedicated backend update endpoint (not yet available).",
+    crm_add_lead: "Add Lead", crm_save_lead: "Save Lead", crm_lead_pipe: "Leads Pipeline", crm_no_leads: "No leads recorded yet.",
+    crm_search_ph: "Search by name, company, or email...",
+    proj_create: "Create Project", proj_add_btn: "Add Project", proj_list: "Workspace Projects", proj_empty: "No projects yet. Add your first project above.",
+    task_create: "Create Task", task_add_btn: "Add Task", task_list: "Tasks", task_empty: "No tasks yet.",
+    fin_notice: "Finance records track internal P&L bookkeeping only. Live payment transfers are disabled, and a finance record is never treated as a verified paid invoice.",
+    fin_rec_title: "Finance Records (Bookkeeping P&L)", fin_add_rec: "Record Income / Expense", fin_save_rec: "Save Finance Record", fin_no_rec: "No finance records yet.",
+    fin_inv_title: "Invoices (Manual Status Tracking)", fin_add_inv: "Create Invoice", fin_save_inv: "Create Invoice", fin_no_inv: "No invoices created yet.",
+    sup_create: "Create Support Ticket", sup_save: "Create Ticket", sup_list: "Support Tickets", sup_empty: "No support tickets found.",
+    team_invite_title: "Invite Team Member (Secure One-Time Invite)", team_invite_sub: "No temporary passwords are created or shared. Invitees set their own password using a one-time expiring invitation.",
+    team_invite_btn: "Send Secure Invitation", team_members: "Workspace Members", team_pending: "Team Invitations", team_no_inv: "No team invitations yet.",
+    team_revoke_btn: "Revoke",
+    bill_live_badge: "Live Payments Unavailable Until Configured", bill_plan_title: "Workspace Plan & 30-Day Free Trial",
+    bill_start_trial: "Start 30-Day Growth Trial (No Card)", bill_sandbox_btn: "Run Sandbox Checkout Test (Razorpay)", bill_cancel_btn: "Cancel Plan",
+    bill_history: "Billing History & Receipts", bill_no_inv: "No billing invoices recorded yet.",
+    sec_title: "Sign-In Providers & Account Security", sec_methods: "Connected Sign-In Methods", sec_providers: "Provider Availability & Admin Setup",
+    sec_env_note: "Administrators configure providers using server environment variables only. Never place secrets in browser code.",
+    set_themes_title: "Select Accessible Theme (9 Named Themes)", set_pref_badge: "Only non-sensitive preferences saved in localStorage",
+    save_btn: "Save", search_label: "Search", status_label: "Status", priority_label: "Priority", assignee_label: "Assignee Email", due_date_label: "Due Date", role_label: "Role", dept_label: "Department"
   },
   hi: {
     nav_home: "होम", nav_features: "सुविधाएं", nav_pricing: "कीमतें", nav_help: "सहायता", nav_contact: "संपर्क",
@@ -328,7 +369,7 @@ const I18N = {
     footer_note: "NEXORA OS — एकीकृत बिज़नेस ऑपरेटिंग सिस्टम। प्रोडक्शन में सभी डेटा सर्वर पर PostgreSQL में सुरक्षित रहता है।",
     side_dashboard: "डैशबोर्ड", side_ai: "AI एजेंट्स और खोज", side_crm: "CRM और लीड्स",
     side_projects: "प्रोजेक्ट्स व कार्य", side_finance: "वित्त और बिल", side_support: "सपोर्ट डेस्क",
-    side_team: "टीम और भूमिकाएं", side_billing: "ट्रायल और बिलिंग", side_security: "साइन-इन व सुरक्षा",
+    side_team: "टीम और आमंत्रण", side_billing: "ट्रायल और बिलिंग", side_security: "साइन-इन व सुरक्षा",
     side_settings: "थीम और प्राथमिकताएं", sign_out: "साइन आउट",
     demo_load: "डेमो डेटा लोड करें (लेबल सहित)", demo_clear: "डेमो डेटा हटाएं",
     w_kpi: "बिज़नेस KPI सारांश", w_chart: "वास्तविक आय और पाइपलाइन", w_tasks: "आगामी कार्य", w_checklist: "प्रारंभिक सेटअप चेकलिस्ट",
@@ -339,17 +380,58 @@ const I18N = {
     trial_banner: "30-दिन का निःशुल्क वर्कस्पेस ट्रायल उपलब्ध है — किसी कार्ड की आवश्यकता नहीं, और ट्रायल समाप्त होने पर आपका डेटा कभी नहीं मिटाया जाता।",
     err_req: "आगे बढ़ने से पहले कृपया सभी आवश्यक फ़ील्ड भरें।",
     err_pw_match: "पासवर्ड और पुष्टि पासवर्ड मेल नहीं खाते।",
-    err_pw_len: "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।"
+    err_pw_len: "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।",
+    back_home: "होम पर वापस जाएं", back_sign_in: "साइन इन पर वापस जाएं",
+    auth_sign_in_title: "साइन इन करें", auth_sign_in_sub: "सेशन सुरक्षित HttpOnly कुकीज़ का उपयोग करते हैं (localStorage में कोई टोकन नहीं)।",
+    auth_email: "ईमेल पता", auth_work_email: "कार्य ईमेल", auth_password: "पासवर्ड",
+    auth_password_min: "पासवर्ड (कम से कम 8 अक्षर)", auth_confirm_pw: "पासवर्ड की पुष्टि करें",
+    auth_full_name: "पूरा नाम", auth_company: "कंपनी या वर्कस्पेस का नाम",
+    auth_sign_in_btn: "ईमेल से साइन इन करें", auth_signing_in: "साइन इन हो रहा है...",
+    auth_create_ws_title: "अपना वर्कस्पेस बनाएं", auth_create_ws_sub: "30-दिन का निःशुल्क ग्रोथ ट्रायल शामिल है। कोई कार्ड आवश्यक नहीं।",
+    auth_create_ws_btn: "वर्कस्पेस बनाएं", auth_creating_ws: "वर्कस्पेस बन रहा है...",
+    auth_forgot_link: "पासवर्ड भूल गए?", auth_create_link: "वर्कस्पेस बनाएं", auth_have_acct: "क्या आपका पहले से खाता है?",
+    auth_accept_invite_link: "टीम आमंत्रण स्वीकार करें",
+    auth_recover_title: "खाता पुनर्प्राप्त करें", auth_recover_sub: "अपना ईमेल पता दर्ज करें। यदि खाता मौजूद है, तो सीमित समय का रीसेट टोकन जारी किया जाएगा।",
+    auth_recover_btn: "पुनर्प्राप्ति अनुरोध भेजें",
+    auth_invite_title: "टीम आमंत्रण स्वीकार करें", auth_invite_sub: "अपने टीम वर्कस्पेस से जुड़ने के लिए अपना पासवर्ड सेट करें। आमंत्रण टोकन केवल एक बार काम करता है।",
+    auth_invite_token: "आमंत्रण टोकन", auth_invite_btn: "पासवर्ड सेट करें और जुड़ें",
+    auth_not_configured: "एडमिनिस्ट्रेटर द्वारा कॉन्फ़िगर किए जाने तक अनुपलब्ध।",
+    ai_open_btn: "एजेंट खोलें", ai_close_btn: "चैट बंद करें", ai_prompt_ph: "अपने लाइव वर्कस्पेस डेटा के बारे में इस एजेंट से पूछें...",
+    ai_send_btn: "प्रॉम्प्ट भेजें", ai_sending: "एजेंट चल रहा है...", ai_facts_title: "सत्यापित डेटाबेस तथ्य",
+    ai_suggestions_title: "सुझाव (सलाहकारी)", ai_actions_title: "की गई कार्रवाइयां",
+    ai_empty_chat: "लाइव वर्कस्पेस रिकॉर्ड देखने के लिए कोई प्रश्न पूछें।",
+    ai_local_notice: "लोकल डेटाबेस-आधारित मोड सक्रिय है: एजेंट बिना बाहरी LLM के आपके लाइव PostgreSQL रिकॉर्ड का विश्लेषण करते हैं। बाहरी AI प्रदाता जोड़ने के लिए एडमिन को सर्वर में NEXORA_AI_PROVIDER और NEXORA_AI_API_KEY सेट करना होगा।",
+    ai_ext_notice: "सर्वर पर बाहरी AI प्रदाता कॉन्फ़िगर है। डेटाबेस तथ्य सुझावों से अलग दिखाए जाते हैं।",
+    crm_add_cust: "ग्राहक जोड़ें", crm_save_cust: "ग्राहक सहेजें", crm_cust_dir: "ग्राहक सूची",
+    crm_no_cust: "अभी तक कोई ग्राहक दर्ज नहीं है।", crm_cust_edit_note: "नोट: मौजूदा ग्राहक प्रोफ़ाइल संपादित करने के लिए एक अलग बैकएंड अपडेट एंडपॉइंट की आवश्यकता है।",
+    crm_add_lead: "लीड जोड़ें", crm_save_lead: "लीड सहेजें", crm_lead_pipe: "लीड पाइपलाइन", crm_no_leads: "अभी तक कोई लीड दर्ज नहीं है।",
+    crm_search_ph: "नाम, कंपनी या ईमेल से खोजें...",
+    proj_create: "प्रोजेक्ट बनाएं", proj_add_btn: "प्रोजेक्ट जोड़ें", proj_list: "वर्कस्पेस प्रोजेक्ट्स", proj_empty: "अभी कोई प्रोजेक्ट नहीं है। ऊपर अपना पहला प्रोजेक्ट जोड़ें।",
+    task_create: "कार्य बनाएं", task_add_btn: "कार्य जोड़ें", task_list: "कार्य सूची", task_empty: "अभी कोई कार्य नहीं है।",
+    fin_notice: "वित्त रिकॉर्ड केवल आंतरिक बहीखाता (P&L) के लिए हैं। लाइव भुगतान ट्रांसफर बंद हैं, और किसी वित्त रिकॉर्ड को सत्यापित भुगतान किया गया बिल नहीं माना जाता।",
+    fin_rec_title: "वित्त रिकॉर्ड (आंतरिक P&L बहीखाता)", fin_add_rec: "आय / व्यय दर्ज करें", fin_save_rec: "वित्त रिकॉर्ड सहेजें", fin_no_rec: "अभी कोई वित्त रिकॉर्ड नहीं है।",
+    fin_inv_title: "इनवॉइस / बिल (मैन्युअल स्थिति ट्रैकिंग)", fin_add_inv: "इनवॉइस बनाएं", fin_save_inv: "इनवॉइस बनाएं", fin_no_inv: "अभी कोई इनवॉइस नहीं है।",
+    sup_create: "सपोर्ट टिकट बनाएं", sup_save: "टिकट बनाएं", sup_list: "सपोर्ट टिकट", sup_empty: "कोई सपोर्ट टिकट नहीं मिला।",
+    team_invite_title: "टीम सदस्य को आमंत्रित करें (सुरक्षित वन-टाइम आमंत्रण)", team_invite_sub: "कोई अस्थायी पासवर्ड नहीं बनाया या साझा किया जाता। आमंत्रित सदस्य सीमित समय के आमंत्रण से अपना पासवर्ड खुद सेट करते हैं।",
+    team_invite_btn: "सुरक्षित आमंत्रण भेजें", team_members: "वर्कस्पेस सदस्य", team_pending: "टीम आमंत्रण", team_no_inv: "अभी कोई टीम आमंत्रण नहीं है।",
+    team_revoke_btn: "रद्द करें",
+    bill_live_badge: "कॉन्फ़िगर होने तक लाइव भुगतान अनुपलब्ध", bill_plan_title: "वर्कस्पेस प्लान और 30-दिन निःशुल्क ट्रायल",
+    bill_start_trial: "30-दिन ग्रोथ ट्रायल शुरू करें (बिना कार्ड)", bill_sandbox_btn: "सैंडबॉक्स चेकआउट परीक्षण चलाएं (Razorpay)", bill_cancel_btn: "प्लान रद्द करें",
+    bill_history: "बिलिंग इतिहास और रसीदें", bill_no_inv: "अभी तक कोई बिलिंग रसीद दर्ज नहीं है।",
+    sec_title: "साइन-इन प्रदाता और खाता सुरक्षा", sec_methods: "जुड़े साइन-इन तरीके", sec_providers: "प्रदाता उपलब्धता और एडमिन सेटअप",
+    sec_env_note: "एडमिनिस्ट्रेटर प्रदाताओं को केवल सर्वर एनवायरनमेंट वेरिएबल्स से कॉन्फ़िगर करते हैं। ब्राउज़र कोड में कभी सीक्रेट न रखें।",
+    set_themes_title: "सुलभ थीम चुनें (9 थीम)", set_pref_badge: "localStorage में केवल गैर-संवेदनशील प्राथमिकताएं सहेजी जाती हैं",
+    save_btn: "सहेजें", search_label: "खोजें", status_label: "स्थिति", priority_label: "प्राथमिकता", assignee_label: "असाइनी ईमेल", due_date_label: "नियत तिथि", role_label: "भूमिका", dept_label: "विभाग"
   }
 };
 
 const AGENTS_DATA = [
-  { id: "sales", name: "Sales Agent", category: "Revenue", status: "Active (DB-Grounded)", capabilities: ["lead_scoring","pipeline_summary","proposal_drafting","task_creation"], role: "Qualifies leads, summarizes pipeline value, and drafts proposals from CRM records." },
-  { id: "marketing", name: "Marketing Agent", category: "Growth", status: "Active (DB-Grounded)", capabilities: ["campaign_analysis","lead_attribution","copy_drafting"], role: "Reviews campaign performance and lead-source attribution." },
-  { id: "finance", name: "Finance Assistant", category: "Finance", status: "Active (DB-Grounded)", capabilities: ["pnl_analysis","overdue_invoices","mrr_tracking"], role: "Summarizes actual revenue, expenses, net profit, and unpaid invoices." },
-  { id: "analyst", name: "Business Analyst", category: "Analytics", status: "Active (DB-Grounded)", capabilities: ["executive_summary","kpi_synthesis","conversion_metrics"], role: "Produces cross-module KPI briefings using live workspace records." },
-  { id: "support", name: "Customer Support Agent", category: "Support", status: "Active (DB-Grounded)", capabilities: ["ticket_triage","reply_drafting","sla_tracking"], role: "Prioritizes open support tickets and drafts clear customer replies." },
-  { id: "project", name: "Project Management Assistant", category: "Operations", status: "Active (DB-Grounded)", capabilities: ["project_tracking","task_creation","deadline_monitoring"], role: "Tracks active milestones and creates structured follow-up tasks." }
+  { id: "sales", name: "Sales Agent", category: "Revenue", status: "active_db_grounded", capabilities: ["lead_scoring","pipeline_summary","proposal_drafting","task_creation"], role: "Qualifies leads, summarizes pipeline value, and drafts proposals from CRM records." },
+  { id: "marketing", name: "Marketing Agent", category: "Growth", status: "active_db_grounded", capabilities: ["campaign_analysis","lead_attribution","copy_drafting"], role: "Reviews campaign performance and lead-source attribution." },
+  { id: "finance", name: "Finance Assistant", category: "Finance", status: "active_db_grounded", capabilities: ["pnl_analysis","overdue_invoices","mrr_tracking"], role: "Summarizes actual revenue, expenses, net profit, and unpaid invoices." },
+  { id: "analyst", name: "Business Analyst", category: "Analytics", status: "active_db_grounded", capabilities: ["executive_summary","kpi_synthesis","conversion_metrics"], role: "Produces cross-module KPI briefings using live workspace records." },
+  { id: "support", name: "Customer Support Agent", category: "Support", status: "active_db_grounded", capabilities: ["ticket_triage","reply_drafting","sla_tracking"], role: "Prioritizes open support tickets and drafts clear customer replies." },
+  { id: "project", name: "Project Management Assistant", category: "Operations", status: "active_db_grounded", capabilities: ["project_tracking","task_creation","deadline_monitoring"], role: "Tracks active milestones and creates structured follow-up tasks." }
 ];
 
 // Safe preference loader (ONLY non-sensitive UI preferences stored in localStorage; NEVER auth tokens!)
@@ -379,18 +461,33 @@ const STATE = {
   currency: "INR",
   loadingModule: false,
   summary: null,
-  trial: { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: false, start_at: null, end_at: null },
+  trial: { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: false, start_at: null, end_at: null, live_payments_enabled: false },
   invoices: [],
   audit: [],
   aiAgents: AGENTS_DATA.slice(),
+  aiProvider: { provider: "local_grounded", external_llm_configured: false, model: "nexora-grounded-db-v5", note: "" },
   aiFilter: { q: "", category: "", capability: "" },
+  activeAgentId: null,
+  aiChatLoading: false,
+  aiChatError: "",
+  aiLastResult: null,
+  aiHistory: [],
+  crmFilter: { q: "", leadStatus: "" },
+  projFilter: { q: "", taskStatus: "" },
+  finFilter: { q: "", recType: "", invStatus: "" },
+  supFilter: { q: "", status: "" },
+  authMethods: [],
   authProviders: {
-    email_password: { available: true },
-    phone_otp: { available: false, setup_needed: "Configure SMS_PROVIDER and SMS_API_KEY in deployment secrets." },
-    google_oauth: { available: false, setup_needed: "Configure GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI." },
-    facebook_oauth: { available: false, setup_needed: "Configure FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, and FACEBOOK_REDIRECT_URI." }
+    email_password: { available: true, label: "Email & Password" },
+    phone_otp: { available: false, label: "Phone Number (SMS OTP)", setup_needed: "Set SMS_PROVIDER and SMS_API_KEY in deployment secrets." },
+    google_oauth: { available: false, label: "Google Sign-In", setup_needed: "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI." },
+    facebook_oauth: { available: false, label: "Facebook Sign-In", setup_needed: "Set FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, and FACEBOOK_REDIRECT_URI." }
   },
-  data: { customers: [], leads: [], projects: [], tasks: [], finance: [], tickets: [], team: [] },
+  data: {
+    customers: [], leads: [], projects: [], tasks: [],
+    finance: [], financePnl: null, invoices: [],
+    tickets: [], team: [], invitations: [], emailDeliveryConfigured: false
+  },
   confirmCb: null
 };
 
@@ -426,8 +523,12 @@ function clearAuthState() {
   STATE.demoLoaded = false;
   STATE.summary = null;
   STATE.invoices = [];
-  STATE.trial = { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: false, start_at: null, end_at: null };
-  STATE.data = { customers: [], leads: [], projects: [], tasks: [], finance: [], tickets: [], team: [] };
+  STATE.activeAgentId = null;
+  STATE.aiLastResult = null;
+  STATE.aiHistory = [];
+  STATE.authMethods = [];
+  STATE.trial = { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: false, start_at: null, end_at: null, live_payments_enabled: false };
+  STATE.data = { customers: [], leads: [], projects: [], tasks: [], finance: [], financePnl: null, invoices: [], tickets: [], team: [], invitations: [], emailDeliveryConfigured: false };
 }
 
 function formatServerError(data, status, fallbackMsg) {
@@ -454,9 +555,7 @@ function handleUnauthorized(reason) {
   const wasInApp = STATE.route.startsWith("/app") || STATE.authenticated;
   clearAuthState();
   STATE.authNotice = reason || "Your session has expired or is missing. Please sign in to continue.";
-  if (wasInApp) {
-    toast(STATE.authNotice);
-  }
+  if (wasInApp) toast(STATE.authNotice);
   STATE.route = "/login";
   if (IS_SERVER) {
     try { history.replaceState({ path: "/login" }, "", "/login"); } catch (e) {}
@@ -466,23 +565,13 @@ function handleUnauthorized(reason) {
 
 async function apiFetch(url, options = {}) {
   if (!IS_SERVER) {
-    return {
-      ok: false,
-      status: 0,
-      unauthorized: false,
-      timeout: false,
-      networkError: true,
-      data: null,
-      error: "A live NEXORA OS server connection is required for this action."
-    };
+    return { ok: false, status: 0, unauthorized: false, timeout: false, networkError: true, data: null, error: "A live NEXORA OS server connection is required for this action." };
   }
   const timeoutMs = options.timeoutMs || API_TIMEOUT_MS;
   const skipAuthRedirect = !!options.skipAuthRedirect;
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   let timer = null;
-  if (controller) {
-    timer = setTimeout(() => controller.abort(), timeoutMs);
-  }
+  if (controller) timer = setTimeout(() => controller.abort(), timeoutMs);
   const fetchOpts = {
     method: options.method || "GET",
     credentials: "same-origin",
@@ -491,9 +580,7 @@ async function apiFetch(url, options = {}) {
   };
   if (options.body !== undefined) {
     fetchOpts.body = typeof options.body === "string" ? options.body : JSON.stringify(options.body);
-    if (!fetchOpts.headers["Content-Type"]) {
-      fetchOpts.headers["Content-Type"] = "application/json";
-    }
+    if (!fetchOpts.headers["Content-Type"]) fetchOpts.headers["Content-Type"] = "application/json";
   }
   try {
     const r = await fetch(url, fetchOpts);
@@ -505,42 +592,23 @@ async function apiFetch(url, options = {}) {
         data = await r.json();
       } else {
         const raw = await r.text();
-        if (raw && raw.trim().startsWith("{")) {
-          data = JSON.parse(raw);
-        }
+        if (raw && raw.trim().startsWith("{")) data = JSON.parse(raw);
       }
-    } catch (_) {
-      data = null;
-    }
+    } catch (_) { data = null; }
     if (r.status === 401) {
       const msg = formatServerError(data, 401, "Authentication required. Please sign in.");
-      if (!skipAuthRedirect) {
-        handleUnauthorized(msg);
-      }
+      if (!skipAuthRedirect) handleUnauthorized(msg);
       return { ok: false, status: 401, unauthorized: true, timeout: false, networkError: false, data, error: msg };
     }
     if (!r.ok) {
-      return {
-        ok: false,
-        status: r.status,
-        unauthorized: false,
-        timeout: false,
-        networkError: false,
-        data,
-        error: formatServerError(data, r.status, "Request failed.")
-      };
+      return { ok: false, status: r.status, unauthorized: false, timeout: false, networkError: false, data, error: formatServerError(data, r.status, "Request failed.") };
     }
     return { ok: true, status: r.status, unauthorized: false, timeout: false, networkError: false, data, error: "" };
   } catch (e) {
     if (timer) clearTimeout(timer);
     const isAbort = !!(e && e.name === "AbortError");
     return {
-      ok: false,
-      status: 0,
-      unauthorized: false,
-      timeout: isAbort,
-      networkError: !isAbort,
-      data: null,
+      ok: false, status: 0, unauthorized: false, timeout: isAbort, networkError: !isAbort, data: null,
       error: isAbort
         ? "The request timed out while waiting for the server (Render cold starts can take up to 30 seconds). Please try again."
         : "Could not reach the server. Check your connection or wait a few seconds while the server wakes up, then try again."
@@ -560,11 +628,7 @@ async function validateServerSession() {
     STATE.authenticated = true;
     STATE.user = res.data.user;
     STATE.activeOrgId = res.data.user.org_id;
-    STATE.orgs = [{
-      id: res.data.user.org_id,
-      name: res.data.user.org_name || "Workspace",
-      role: res.data.user.role || "owner"
-    }];
+    STATE.orgs = [{ id: res.data.user.org_id, name: res.data.user.org_name || "Workspace", role: res.data.user.role || "owner" }];
     const orgRes = await apiFetch("/api/orgs/mine", { skipAuthRedirect: true });
     if (orgRes.ok && orgRes.data && Array.isArray(orgRes.data.organisations) && orgRes.data.organisations.length) {
       STATE.orgs = orgRes.data.organisations;
@@ -609,9 +673,7 @@ function navigate(path, push = true) {
   if (STATE.authenticated && path.startsWith("/app")) {
     loadModuleData(path);
   }
-  if (typeof window !== "undefined" && window.scrollTo) {
-    window.scrollTo({ top: 0 });
-  }
+  if (typeof window !== "undefined" && window.scrollTo) window.scrollTo({ top: 0 });
 }
 
 window.addEventListener("popstate", () => {
@@ -626,7 +688,7 @@ function showSurface(id) {
 
 function renderCurrentRoute() {
   const r = STATE.route;
-  if (["/login","/register","/forgot-password"].includes(r)) {
+  if (["/login","/register","/forgot-password","/accept-invite"].includes(r)) {
     showSurface("auth"); renderAuth(r);
   } else if (r.startsWith("/app")) {
     if (!STATE.authenticated) {
@@ -646,17 +708,17 @@ function renderPublicChrome() {
   document.getElementById("footerBrandCopy").textContent = t("footer_note");
   const links = [["/", t("nav_home")], ["/features", t("nav_features")], ["/pricing", t("nav_pricing")], ["/help", t("nav_help")], ["/contact", t("nav_contact")]];
   document.getElementById("pubNavLinks").innerHTML = links.map(([p, lbl]) =>
-    `<button class="nav-link" ${STATE.route === p ? 'aria-current="page"' : ""} onclick="navigate('${p}')">${lbl}</button>`
+    `<button class="nav-link" ${STATE.route === p ? 'aria-current="page"' : ""} onclick="navigate('${p}')">${escHtml(lbl)}</button>`
   ).join("");
   document.getElementById("footerLinks").innerHTML = [
     ["/privacy", t("nav_privacy")], ["/terms", t("nav_terms")], ["/help", t("nav_help")], ["/contact", t("nav_contact")]
-  ].map(([p, lbl]) => `<button class="nav-link" onclick="navigate('${p}')">${lbl}</button>`).join("");
+  ].map(([p, lbl]) => `<button class="nav-link" onclick="navigate('${p}')">${escHtml(lbl)}</button>`).join("");
 }
 
 function renderPublicPage(path) {
   const el = document.getElementById("main-content");
   if (path === "/pricing") {
-    document.title = "Pricing & 30-Day Free Trial — NEXORA OS";
+    document.title = t("nav_pricing") + " — NEXORA OS";
     const yr = STATE.billingCycle === "yearly";
     const cur = STATE.currency;
     const sym = cur === "INR" ? "₹" : "$";
@@ -664,65 +726,64 @@ function renderPublicPage(path) {
     const sPrice = yr ? (cur === "INR" ? "67,190 / yr" : "759 / yr") : (cur === "INR" ? "6,999 / mo" : "79 / mo");
     el.innerHTML = `
       <div class="hero">
-        <span class="badge ok">30-Day Free Workspace Trial • No Card Required</span>
-        <h1>Clear, Honest Pricing</h1>
-        <p>Start with a full 30-day Growth workspace trial. When the trial ends, your data is never deleted — you can subscribe, contact support, or continue on the free Starter plan.</p>
+        <span class="badge ok">${escHtml(t("start_trial"))}</span>
+        <h1>${escHtml(t("nav_pricing"))}</h1>
+        <p>${escHtml(t("trial_banner"))}</p>
         <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
           <button class="btn ${!yr?"btn-primary":""}" onclick="STATE.billingCycle='monthly';renderCurrentRoute()">Monthly</button>
-          <button class="btn ${yr?"btn-primary":""}" onclick="STATE.billingCycle='yearly';renderCurrentRoute()">Yearly (Save ~20%)</button>
+          <button class="btn ${yr?"btn-primary":""}" onclick="STATE.billingCycle='yearly';renderCurrentRoute()">Yearly (-20%)</button>
           <button class="btn ${cur==='INR'?"btn-primary":""}" onclick="STATE.currency='INR';renderCurrentRoute()">INR (₹)</button>
           <button class="btn ${cur==='USD'?"btn-primary":""}" onclick="STATE.currency='USD';renderCurrentRoute()">USD ($)</button>
         </div>
       </div>
       <div class="grid-3">
-        <div class="card"><span class="badge">Starter</span><h2 style="margin:10px 0">${sym}0 / mo</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 3 members, 100 leads, 1 workspace, CRM, Tasks, P&amp;L tracking, and Support Desk.</p><button class="btn btn-primary" onclick="navigate('/register')">Create Free Workspace</button></div>
-        <div class="card" style="border-color:var(--accent)"><span class="badge ok">Growth • 30-Day Free Trial</span><h2 style="margin:10px 0">${sym}${gPrice}</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 15 members, 2,500 leads, 5 isolated workspaces, 6 AI Agents, and n8n webhooks.</p><button class="btn btn-primary" onclick="navigate('/register')">Start 30-Day Free Trial</button></div>
-        <div class="card"><span class="badge warn">Scale</span><h2 style="margin:10px 0">${sym}${sPrice}</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 100 members, 20 workspaces, OCI Object Storage vault, and billing audit exports.</p><button class="btn" onclick="navigate('/contact')">Contact Support for Setup</button></div>
+        <div class="card"><span class="badge">Starter</span><h2 style="margin:10px 0">${sym}0 / mo</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 3 members, 100 leads, 1 workspace, CRM, Tasks, P&amp;L tracking, and Support Desk.</p><button class="btn btn-primary" onclick="navigate('/register')">${escHtml(t("auth_create_ws_btn"))}</button></div>
+        <div class="card" style="border-color:var(--accent)"><span class="badge ok">Growth • 30-Day Trial</span><h2 style="margin:10px 0">${sym}${gPrice}</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 15 members, 2,500 leads, 5 isolated workspaces, 6 AI Agents, and n8n webhooks.</p><button class="btn btn-primary" onclick="navigate('/register')">${escHtml(t("start_trial"))}</button></div>
+        <div class="card"><span class="badge warn">Scale</span><h2 style="margin:10px 0">${sym}${sPrice}</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 100 members, 20 workspaces, OCI Object Storage vault, and billing audit exports.</p><button class="btn" onclick="navigate('/contact')">${escHtml(t("nav_contact"))}</button></div>
       </div>
-      <div class="card" style="margin-top:18px"><strong>Note on Billing Status:</strong> Live payment collection (Razorpay for India / Stripe for global) is disabled by default until merchant account verification and owner approval. Sandbox billing tests are available inside your authenticated Billing tab.</div>`;
+      <div class="card" style="margin-top:18px"><strong>${escHtml(t("bill_live_badge"))}:</strong> Live payment collection (Razorpay / Stripe) stays disabled until configured and verified by the administrator.</div>`;
   } else if (path === "/features") {
-    document.title = "Features — NEXORA OS";
-    el.innerHTML = `<div class="hero"><h1>What NEXORA OS Includes Today</h1><p>Every feature listed here is backed by server-side routes and automated tests — no placeholder promises.</p></div>
+    document.title = t("nav_features") + " — NEXORA OS";
+    el.innerHTML = `<div class="hero"><h1>${escHtml(t("nav_features"))} — NEXORA OS</h1><p>${escHtml(t("hero_p"))}</p></div>
       <div class="grid-3">
-        <div class="card"><h3>Multi-Tenant Workspaces</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Strict server-side organisation isolation, role-based access control, and safe workspace switching.</p></div>
-        <div class="card"><h3>6 Searchable AI Agents</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Filter by category or capability. Every answer separates verified database facts from AI suggestions.</p></div>
-        <div class="card"><h3>9 Accessible Themes + EN/HI</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">WCAG 2.2 AA/AAA contrast themes, keyboard focus rings, and full English &amp; Hindi localization.</p></div>
+        <div class="card"><h3>${escHtml(t("side_crm"))} &amp; ${escHtml(t("side_projects"))}</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Strict server-side organisation isolation, role-based access control, and safe workspace switching.</p></div>
+        <div class="card"><h3>${escHtml(t("side_ai"))}</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Filter by category or capability. Every answer separates verified database facts from generated suggestions.</p></div>
+        <div class="card"><h3>${escHtml(t("side_settings"))}</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">WCAG 2.2 AA/AAA contrast themes, keyboard focus rings, and English &amp; Hindi localization.</p></div>
       </div>`;
   } else if (path === "/help") {
-    document.title = "Help Centre — NEXORA OS";
-    el.innerHTML = `<div class="card" style="max-width:820px;margin:0 auto"><h1>Help Centre &amp; Setup Guides</h1>
-      <h3 style="margin-top:16px">How does the 30-day free trial work?</h3><p style="color:var(--muted);font-size:14px">Every company workspace gets one 30-day Growth trial with no payment method required. When it ends, your data stays intact and your workspace moves to the Starter plan unless you choose to subscribe.</p>
-      <h3 style="margin-top:16px">Where is my business data stored?</h3><p style="color:var(--muted);font-size:14px">In production, authoritative account, workspace, and billing records are stored on the server in PostgreSQL. Authentication uses HttpOnly cookies, never localStorage.</p>
-      <div style="margin-top:18px"><button class="btn btn-primary" onclick="navigate('/contact')">Contact Support</button></div></div>`;
+    document.title = t("nav_help") + " — NEXORA OS";
+    el.innerHTML = `<div class="card" style="max-width:820px;margin:0 auto"><h1>${escHtml(t("nav_help"))}</h1>
+      <h3 style="margin-top:16px">${escHtml(t("bill_plan_title"))}</h3><p style="color:var(--muted);font-size:14px">${escHtml(t("trial_banner"))}</p>
+      <h3 style="margin-top:16px">${escHtml(t("sec_title"))}</h3><p style="color:var(--muted);font-size:14px">${escHtml(t("auth_sign_in_sub"))}</p>
+      <div style="margin-top:18px"><button class="btn btn-primary" onclick="navigate('/contact')">${escHtml(t("nav_contact"))}</button></div></div>`;
   } else if (path === "/contact") {
-    document.title = "Contact Support — NEXORA OS";
-    el.innerHTML = `<div class="card" style="max-width:600px;margin:0 auto"><h1>Contact &amp; Support</h1>
-      <p style="color:var(--muted);font-size:14px;margin:6px 0 16px">Questions about workspace setup, onboarding, or billing? Send us a message below.</p>
-      <div class="field"><label for="ctName">Full Name</label><input id="ctName" /></div>
-      <div class="field"><label for="ctEmail">Work Email</label><input id="ctEmail" type="email" /></div>
-      <div class="field"><label for="ctMsg">How can we help?</label><textarea id="ctMsg" rows="4"></textarea></div>
-      <button class="btn btn-primary" onclick="submitContact()">Send Message</button></div>`;
+    document.title = t("nav_contact") + " — NEXORA OS";
+    el.innerHTML = `<div class="card" style="max-width:600px;margin:0 auto"><h1>${escHtml(t("nav_contact"))}</h1>
+      <div class="field" style="margin-top:14px"><label for="ctName">${escHtml(t("auth_full_name"))}</label><input id="ctName" /></div>
+      <div class="field"><label for="ctEmail">${escHtml(t("auth_work_email"))}</label><input id="ctEmail" type="email" /></div>
+      <div class="field"><label for="ctMsg">${escHtml(t("nav_help"))}</label><textarea id="ctMsg" rows="4"></textarea></div>
+      <button class="btn btn-primary" onclick="submitContact()">${escHtml(t("save_btn"))}</button></div>`;
   } else if (path === "/privacy" || path === "/terms") {
-    document.title = (path === "/privacy" ? "Privacy Policy" : "Terms of Service") + " — NEXORA OS";
-    el.innerHTML = `<div class="card" style="max-width:820px;margin:0 auto"><h1>${path === "/privacy" ? "Privacy Policy" : "Terms of Service"}</h1>
-      <p style="color:var(--muted);font-size:14px;margin-top:12px;line-height:1.7">NEXORA OS stores workspace records strictly scoped by organisation ID on the server. Passwords and one-time codes are hashed before storage. We never collect or store raw payment card numbers or CVV codes — checkout is handled via hosted payment providers. Deleting or cancelling a subscription never silently destroys your historical business records.</p></div>`;
+    document.title = t(path === "/privacy" ? "nav_privacy" : "nav_terms") + " — NEXORA OS";
+    el.innerHTML = `<div class="card" style="max-width:820px;margin:0 auto"><h1>${escHtml(t(path === "/privacy" ? "nav_privacy" : "nav_terms"))}</h1>
+      <p style="color:var(--muted);font-size:14px;margin-top:12px;line-height:1.7">NEXORA OS stores workspace records strictly scoped by organisation ID on the server. Passwords and one-time codes are hashed before storage. We never collect or store raw payment card numbers or CVV codes. Cancelling a subscription never deletes your historical business records.</p></div>`;
   } else {
     document.title = "NEXORA OS — Unified Business Operating System";
     el.innerHTML = `
       <div class="hero">
-        <span class="badge ok">${t("hero_badge")}</span>
-        <h1>${t("hero_h1")}</h1>
-        <p>${t("hero_p")}</p>
+        <span class="badge ok">${escHtml(t("hero_badge"))}</span>
+        <h1>${escHtml(t("hero_h1"))}</h1>
+        <p>${escHtml(t("hero_p"))}</p>
         <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
-          <button class="btn btn-primary" onclick="navigate('/register')">${t("cta_primary")}</button>
-          <button class="btn" onclick="navigate('/features')">${t("cta_secondary")}</button>
-          <button class="btn" onclick="navigate('/pricing')">${t("nav_pricing")}</button>
+          <button class="btn btn-primary" onclick="navigate('/register')">${escHtml(t("cta_primary"))}</button>
+          <button class="btn" onclick="navigate('/features')">${escHtml(t("cta_secondary"))}</button>
+          <button class="btn" onclick="navigate('/pricing')">${escHtml(t("nav_pricing"))}</button>
         </div>
       </div>
       <div class="grid-3">
-        <div class="card"><h3>Built for Clarity</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Plain-language labels, guided first-run checklist, and zero fabricated revenue or fake customer testimonials.</p></div>
-        <div class="card"><h3>Server-Enforced Security</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">HttpOnly session cookies, TOTP 2FA + recovery codes, role permissions, and tenant-isolated PostgreSQL storage.</p></div>
-        <div class="card"><h3>Transparent Billing</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">30-day workspace trial with no card required and Razorpay/Stripe server-verified webhooks ready when you approve live billing.</p></div>
+        <div class="card"><h3>${escHtml(t("side_dashboard"))}</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">${escHtml(t("empty_dash"))}</p></div>
+        <div class="card"><h3>${escHtml(t("side_security"))}</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">${escHtml(t("auth_sign_in_sub"))}</p></div>
+        <div class="card"><h3>${escHtml(t("side_billing"))}</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">${escHtml(t("trial_banner"))}</p></div>
       </div>`;
   }
 }
@@ -732,12 +793,8 @@ async function submitContact() {
   const email = document.getElementById("ctEmail").value.trim();
   const message = document.getElementById("ctMsg").value.trim();
   if (!full_name || !email || message.length < 5) return toast(t("err_req"));
-  const res = await apiFetch("/api/public/contact", {
-    method: "POST",
-    skipAuthRedirect: true,
-    body: { full_name, email, message }
-  });
-  if (!res.ok) return toast(res.error || "Unable to send message right now. Please try again.");
+  const res = await apiFetch("/api/public/contact", { method: "POST", skipAuthRedirect: true, body: { full_name, email, message } });
+  if (!res.ok) return toast(res.error || "Unable to send message right now.");
   toast("Message recorded. Thank you for contacting NEXORA OS.");
   document.getElementById("ctMsg").value = "";
 }
@@ -746,13 +803,8 @@ async function submitContact() {
 function showAuthAlert(msg) {
   const err = document.getElementById("authAlert");
   if (!err) return;
-  if (msg) {
-    err.style.display = "block";
-    err.textContent = msg;
-  } else {
-    err.style.display = "none";
-    err.textContent = "";
-  }
+  if (msg) { err.style.display = "block"; err.textContent = msg; }
+  else { err.style.display = "none"; err.textContent = ""; }
 }
 
 function renderAuth(route) {
@@ -762,47 +814,64 @@ function renderAuth(route) {
   STATE.authNotice = "";
 
   if (route === "/register") {
-    document.title = "Create Workspace — NEXORA OS";
+    document.title = t("auth_create_ws_title") + " — NEXORA OS";
     root.innerHTML = `<div class="auth-card">
-      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">Back to Home</button></div>
-      <h1 style="font-size:22px;margin-bottom:4px">Create Your Workspace</h1>
-      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Includes a 30-day free Growth workspace trial. No card required.</p>
+      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">${escHtml(t("back_home"))}</button></div>
+      <h1 style="font-size:22px;margin-bottom:4px">${escHtml(t("auth_create_ws_title"))}</h1>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">${escHtml(t("auth_create_ws_sub"))}</p>
       <div id="authAlert" class="alert-box" style="display:${notice ? "block" : "none"}" role="alert">${escHtml(notice)}</div>
-      <div class="field"><label for="rName">Full Name</label><input id="rName" autocomplete="name" /></div>
-      <div class="field"><label for="rComp">Company or Workspace Name</label><input id="rComp" autocomplete="organization" /></div>
-      <div class="field"><label for="rEmail">Work Email</label><input id="rEmail" type="email" autocomplete="email" /></div>
-      <div class="field"><label for="rPass">Password (min 8 characters)</label><input id="rPass" type="password" autocomplete="new-password" /></div>
-      <div class="field"><label for="rPass2">Confirm Password</label><input id="rPass2" type="password" autocomplete="new-password" /></div>
-      <button id="rSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doRegister()">Create Workspace</button>
-      <p style="margin-top:14px;font-size:13px;text-align:center;color:var(--muted)">Already have an account? <button class="nav-link" style="padding:2px 6px" onclick="navigate('/login')">Sign In</button></p>
+      <div class="field"><label for="rName">${escHtml(t("auth_full_name"))}</label><input id="rName" autocomplete="name" /></div>
+      <div class="field"><label for="rComp">${escHtml(t("auth_company"))}</label><input id="rComp" autocomplete="organization" /></div>
+      <div class="field"><label for="rEmail">${escHtml(t("auth_work_email"))}</label><input id="rEmail" type="email" autocomplete="email" /></div>
+      <div class="field"><label for="rPass">${escHtml(t("auth_password_min"))}</label><input id="rPass" type="password" autocomplete="new-password" /></div>
+      <div class="field"><label for="rPass2">${escHtml(t("auth_confirm_pw"))}</label><input id="rPass2" type="password" autocomplete="new-password" /></div>
+      <button id="rSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doRegister()">${escHtml(t("auth_create_ws_btn"))}</button>
+      <p style="margin-top:14px;font-size:13px;text-align:center;color:var(--muted)">${escHtml(t("auth_have_acct"))} <button class="nav-link" style="padding:2px 6px" onclick="navigate('/login')">${escHtml(t("sign_in"))}</button></p>
     </div>`;
   } else if (route === "/forgot-password") {
-    document.title = "Account Recovery — NEXORA OS";
+    document.title = t("auth_recover_title") + " — NEXORA OS";
     root.innerHTML = `<div class="auth-card">
-      <h1 style="font-size:22px;margin-bottom:6px">Recover Your Account</h1>
-      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Enter your email address. If an account exists, a time-limited reset token will be issued.</p>
+      <h1 style="font-size:22px;margin-bottom:6px">${escHtml(t("auth_recover_title"))}</h1>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">${escHtml(t("auth_recover_sub"))}</p>
       <div id="authAlert" class="alert-box" style="display:none" role="alert"></div>
-      <div class="field"><label for="fEmail">Email Address</label><input id="fEmail" type="email" /></div>
-      <button class="btn btn-primary" style="width:100%" onclick="doPasswordResetRequest()">Request Recovery</button>
-      <p style="margin-top:14px;text-align:center"><button class="nav-link" onclick="navigate('/login')">Back to Sign In</button></p>
+      <div class="field"><label for="fEmail">${escHtml(t("auth_email"))}</label><input id="fEmail" type="email" /></div>
+      <button class="btn btn-primary" style="width:100%" onclick="doPasswordResetRequest()">${escHtml(t("auth_recover_btn"))}</button>
+      <p style="margin-top:14px;text-align:center"><button class="nav-link" onclick="navigate('/login')">${escHtml(t("back_sign_in"))}</button></p>
+    </div>`;
+  } else if (route === "/accept-invite") {
+    document.title = t("auth_invite_title") + " — NEXORA OS";
+    root.innerHTML = `<div class="auth-card">
+      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/login')">${escHtml(t("back_sign_in"))}</button></div>
+      <h1 style="font-size:22px;margin-bottom:4px">${escHtml(t("auth_invite_title"))}</h1>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">${escHtml(t("auth_invite_sub"))}</p>
+      <div id="authAlert" class="alert-box" style="display:${notice ? "block" : "none"}" role="alert">${escHtml(notice)}</div>
+      <div class="field"><label for="invToken">${escHtml(t("auth_invite_token"))}</label><input id="invToken" type="password" autocomplete="one-time-code" /></div>
+      <div class="field"><label for="invPass">${escHtml(t("auth_password_min"))}</label><input id="invPass" type="password" autocomplete="new-password" /></div>
+      <div class="field"><label for="invPass2">${escHtml(t("auth_confirm_pw"))}</label><input id="invPass2" type="password" autocomplete="new-password" /></div>
+      <button id="invSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doAcceptInvitation()">${escHtml(t("auth_invite_btn"))}</button>
     </div>`;
   } else {
-    document.title = "Sign In — NEXORA OS";
-    const provRow = (key, label) => p[key]?.available
-      ? `<button class="btn" style="width:100%;margin-top:8px" onclick="toast('Redirecting to ${escHtml(label)}...')">${escHtml(label)}</button>`
-      : `<div style="font-size:12px;color:var(--muted);padding:7px 10px;border:1px dashed var(--border);border-radius:9px;margin-top:8px"><strong>${escHtml(label)}:</strong> Not yet configured by admin.</div>`;
+    document.title = t("auth_sign_in_title") + " — NEXORA OS";
+    const provRow = (key, label) => {
+      const info = p[key];
+      if (info && info.available) {
+        return `<div style="font-size:12px;color:var(--ok);padding:7px 10px;border:1px solid var(--border);border-radius:9px;margin-top:8px"><strong>${escHtml(label)}:</strong> Configured on server.</div>`;
+      }
+      return `<div style="font-size:12px;color:var(--muted);padding:7px 10px;border:1px dashed var(--border);border-radius:9px;margin-top:8px"><strong>${escHtml(label)}:</strong> ${escHtml(t("auth_not_configured"))}</div>`;
+    };
     root.innerHTML = `<div class="auth-card">
-      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">Back to Home</button></div>
-      <h1 style="font-size:22px;margin-bottom:4px">Sign In</h1>
-      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Sessions use secure HttpOnly cookies (no tokens in localStorage).</p>
+      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">${escHtml(t("back_home"))}</button></div>
+      <h1 style="font-size:22px;margin-bottom:4px">${escHtml(t("auth_sign_in_title"))}</h1>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">${escHtml(t("auth_sign_in_sub"))}</p>
       <div id="authAlert" class="alert-box" style="display:${notice ? "block" : "none"}" role="alert">${escHtml(notice)}</div>
-      <div class="field"><label for="lEmail">Email Address</label><input id="lEmail" type="email" autocomplete="email" /></div>
-      <div class="field"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" /></div>
-      <button id="lSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In with Email</button>
+      <div class="field"><label for="lEmail">${escHtml(t("auth_email"))}</label><input id="lEmail" type="email" autocomplete="email" /></div>
+      <div class="field"><label for="lPass">${escHtml(t("auth_password"))}</label><input id="lPass" type="password" autocomplete="current-password" /></div>
+      <button id="lSubmitBtn" class="btn btn-primary" style="width:100%" onclick="doLogin()">${escHtml(t("auth_sign_in_btn"))}</button>
       <div style="margin-top:12px">${provRow("phone_otp","Phone Number (SMS OTP)")}${provRow("google_oauth","Google Sign-In")}${provRow("facebook_oauth","Facebook Sign-In")}</div>
-      <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:13px">
-        <button class="nav-link" onclick="navigate('/forgot-password')">Forgot password?</button>
-        <button class="nav-link" onclick="navigate('/register')">Create workspace</button>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:16px;font-size:13px">
+        <button class="nav-link" onclick="navigate('/forgot-password')">${escHtml(t("auth_forgot_link"))}</button>
+        <button class="nav-link" onclick="navigate('/accept-invite')">${escHtml(t("auth_accept_invite_link"))}</button>
+        <button class="nav-link" onclick="navigate('/register')">${escHtml(t("auth_create_link"))}</button>
       </div>
     </div>`;
   }
@@ -812,16 +881,34 @@ async function doPasswordResetRequest() {
   const email = (document.getElementById("fEmail")?.value || "").trim();
   if (!email) { showAuthAlert(t("err_req")); return; }
   showAuthAlert("");
-  const res = await apiFetch("/api/auth/password-reset/request", {
-    method: "POST",
-    skipAuthRedirect: true,
-    body: { email }
-  });
-  if (!res.ok) {
-    showAuthAlert(res.error);
-    return;
-  }
+  const res = await apiFetch("/api/auth/password-reset/request", { method: "POST", skipAuthRedirect: true, body: { email } });
+  if (!res.ok) { showAuthAlert(res.error); return; }
   toast("If an account matches that email, recovery instructions have been prepared.");
+}
+
+async function doAcceptInvitation() {
+  const token = (document.getElementById("invToken")?.value || "").trim();
+  const password = document.getElementById("invPass")?.value || "";
+  const confirm_password = document.getElementById("invPass2")?.value || "";
+  if (!token || !password) { showAuthAlert(t("err_req")); return; }
+  if (password.length < 8) { showAuthAlert(t("err_pw_len")); return; }
+  if (password !== confirm_password) { showAuthAlert(t("err_pw_match")); return; }
+  showAuthAlert("");
+  const btn = document.getElementById("invSubmitBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiFetch("/api/team/invitations/accept", {
+      method: "POST", skipAuthRedirect: true,
+      body: { token, password, confirm_password }
+    });
+    if (!res.ok) { clearAuthState(); showAuthAlert(res.error); return; }
+    const sessionCheck = await validateServerSession();
+    if (!sessionCheck.ok) { clearAuthState(); showAuthAlert("Account created, but session cookie verification failed. Please sign in."); return; }
+    toast("Invitation accepted! Welcome to your workspace.");
+    navigate("/app/dashboard");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function doLogin() {
@@ -830,40 +917,18 @@ async function doLogin() {
   if (!email || !password) { showAuthAlert(t("err_req")); return; }
   showAuthAlert("");
   const btn = document.getElementById("lSubmitBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "Signing in..."; }
-
+  if (btn) { btn.disabled = true; btn.textContent = t("auth_signing_in"); }
   try {
-    const res = await apiFetch("/api/v6/auth/login", {
-      method: "POST",
-      skipAuthRedirect: true,
-      body: { email, password }
-    });
-    if (!res.ok) {
-      clearAuthState();
-      showAuthAlert(res.error || "Unable to sign in. Check your email and password.");
-      return;
-    }
-    if (res.data && res.data.requires_2fa) {
-      clearAuthState();
-      showAuthAlert(res.data.message || "2FA verification is required for this account.");
-      return;
-    }
-    if (!res.data || !res.data.user || !res.data.user.id) {
-      clearAuthState();
-      showAuthAlert("Unexpected sign-in response from server. Please try again.");
-      return;
-    }
-    // Confirm the HttpOnly session cookie was persisted and accepted by /api/auth/me
+    const res = await apiFetch("/api/v6/auth/login", { method: "POST", skipAuthRedirect: true, body: { email, password } });
+    if (!res.ok) { clearAuthState(); showAuthAlert(res.error || "Unable to sign in. Check your email and password."); return; }
+    if (res.data && res.data.requires_2fa) { clearAuthState(); showAuthAlert(res.data.message || "2FA verification is required."); return; }
+    if (!res.data || !res.data.user || !res.data.user.id) { clearAuthState(); showAuthAlert("Unexpected sign-in response from server."); return; }
     const sessionCheck = await validateServerSession();
-    if (!sessionCheck.ok) {
-      clearAuthState();
-      showAuthAlert("Sign-in succeeded, but your browser did not retain the session cookie. Please allow same-site cookies and try again.");
-      return;
-    }
+    if (!sessionCheck.ok) { clearAuthState(); showAuthAlert("Sign-in succeeded, but your browser did not retain the session cookie. Please allow same-site cookies and try again."); return; }
     toast("Signed in successfully.");
     navigate("/app/dashboard");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "Sign In with Email"; }
+    if (btn) { btn.disabled = false; btn.textContent = t("auth_sign_in_btn"); }
   }
 }
 
@@ -878,35 +943,20 @@ async function doRegister() {
   if (password !== confirm_password) { showAuthAlert(t("err_pw_match")); return; }
   showAuthAlert("");
   const btn = document.getElementById("rSubmitBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "Creating workspace..."; }
-
+  if (btn) { btn.disabled = true; btn.textContent = t("auth_creating_ws"); }
   try {
     const res = await apiFetch("/api/v6/auth/register", {
-      method: "POST",
-      skipAuthRedirect: true,
+      method: "POST", skipAuthRedirect: true,
       body: { full_name, company_name, email, password, confirm_password, terms_accepted: true }
     });
-    if (!res.ok) {
-      clearAuthState();
-      showAuthAlert(res.error || "Registration could not be completed.");
-      return;
-    }
-    if (!res.data || !res.data.user || !res.data.user.id || !res.data.user.org_id) {
-      clearAuthState();
-      showAuthAlert("Registration response was incomplete. Please try signing in or retry.");
-      return;
-    }
-    // Verify the server created a real HttpOnly cookie session before entering the workspace
+    if (!res.ok) { clearAuthState(); showAuthAlert(res.error || "Registration could not be completed."); return; }
+    if (!res.data || !res.data.user || !res.data.user.id || !res.data.user.org_id) { clearAuthState(); showAuthAlert("Registration response was incomplete."); return; }
     const sessionCheck = await validateServerSession();
-    if (!sessionCheck.ok) {
-      clearAuthState();
-      showAuthAlert("Account was created, but your session cookie could not be verified. Please allow same-site cookies and sign in.");
-      return;
-    }
+    if (!sessionCheck.ok) { clearAuthState(); showAuthAlert("Account was created, but your session cookie could not be verified. Please allow same-site cookies and sign in."); return; }
     toast("Workspace created!");
     navigate("/app/dashboard");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "Create Workspace"; }
+    if (btn) { btn.disabled = false; btn.textContent = t("auth_create_ws_btn"); }
   }
 }
 
@@ -920,77 +970,92 @@ async function logoutSession() {
 /* ==================== WORKSPACE SHELL, LIVE DATA LOADERS & MODULES ==================== */
 function toggleMobileSidebar() { document.getElementById("appSidebar").classList.toggle("mobile-open"); }
 
+function applySubscriptionData(d) {
+  if (!d) return;
+  STATE.trial = {
+    status: d.status || "starter_limited",
+    plan_id: d.plan_id || "starter",
+    days_remaining: d.trial_days_remaining || 0,
+    can_start_trial: !!d.can_start_trial,
+    start_at: d.trial_start_at ? String(d.trial_start_at).slice(0, 10) : null,
+    end_at: d.trial_end_at ? String(d.trial_end_at).slice(0, 10) : null,
+    live_payments_enabled: !!d.live_payments_enabled
+  };
+}
+
 async function loadModuleData(route) {
   if (!STATE.authenticated || !IS_SERVER) return;
   STATE.loadingModule = true;
   if (route === "/app/dashboard") {
-    const [sumRes, subRes] = await Promise.all([
-      apiFetch("/api/dashboard/summary"),
-      apiFetch("/api/billing/subscription")
-    ]);
+    const [sumRes, subRes] = await Promise.all([apiFetch("/api/dashboard/summary"), apiFetch("/api/billing/subscription")]);
     STATE.loadingModule = false;
     if (sumRes.unauthorized || subRes.unauthorized || !STATE.authenticated) return;
     if (sumRes.ok && sumRes.data) STATE.summary = sumRes.data;
-    if (subRes.ok && subRes.data) {
-      STATE.trial = {
-        status: subRes.data.status || "starter_limited",
-        plan_id: subRes.data.plan_id || "starter",
-        days_remaining: subRes.data.trial_days_remaining || 0,
-        can_start_trial: !!subRes.data.can_start_trial,
-        start_at: subRes.data.trial_start_at ? String(subRes.data.trial_start_at).slice(0, 10) : null,
-        end_at: subRes.data.trial_end_at ? String(subRes.data.trial_end_at).slice(0, 10) : null
-      };
-    }
+    if (subRes.ok && subRes.data) applySubscriptionData(subRes.data);
     if (STATE.route === "/app/dashboard") renderAppModule();
   } else if (route === "/app/projects") {
-    const [projRes, taskRes] = await Promise.all([
-      apiFetch("/api/projects"),
-      apiFetch("/api/tasks")
-    ]);
+    const [projRes, taskRes] = await Promise.all([apiFetch("/api/projects"), apiFetch("/api/tasks")]);
     STATE.loadingModule = false;
     if (projRes.unauthorized || taskRes.unauthorized || !STATE.authenticated) return;
     if (projRes.ok && Array.isArray(projRes.data)) STATE.data.projects = projRes.data;
     if (taskRes.ok && Array.isArray(taskRes.data)) STATE.data.tasks = taskRes.data;
     if (STATE.route === "/app/projects") renderAppModule();
   } else if (route === "/app/crm") {
-    const [cRes, lRes] = await Promise.all([
-      apiFetch("/api/customers"),
-      apiFetch("/api/leads")
-    ]);
+    const [cRes, lRes] = await Promise.all([apiFetch("/api/customers"), apiFetch("/api/leads")]);
     STATE.loadingModule = false;
     if (cRes.unauthorized || lRes.unauthorized || !STATE.authenticated) return;
     if (cRes.ok && Array.isArray(cRes.data)) STATE.data.customers = cRes.data;
     if (lRes.ok && Array.isArray(lRes.data)) STATE.data.leads = lRes.data;
     if (STATE.route === "/app/crm") renderAppModule();
+  } else if (route === "/app/finance") {
+    const [pnlRes, invRes] = await Promise.all([apiFetch("/api/finance/pnl"), apiFetch("/api/invoices")]);
+    STATE.loadingModule = false;
+    if (pnlRes.unauthorized || invRes.unauthorized || !STATE.authenticated) return;
+    if (pnlRes.ok && pnlRes.data) {
+      STATE.data.financePnl = pnlRes.data;
+      STATE.data.finance = Array.isArray(pnlRes.data.records) ? pnlRes.data.records : [];
+    }
+    if (invRes.ok && Array.isArray(invRes.data)) STATE.data.invoices = invRes.data;
+    if (STATE.route === "/app/finance") renderAppModule();
+  } else if (route === "/app/support") {
+    const res = await apiFetch("/api/support/tickets");
+    STATE.loadingModule = false;
+    if (res.unauthorized || !STATE.authenticated) return;
+    if (res.ok && Array.isArray(res.data)) STATE.data.tickets = res.data;
+    if (STATE.route === "/app/support") renderAppModule();
+  } else if (route === "/app/team") {
+    const [tRes, invRes] = await Promise.all([apiFetch("/api/team"), apiFetch("/api/team/invitations")]);
+    STATE.loadingModule = false;
+    if (tRes.unauthorized || invRes.unauthorized || !STATE.authenticated) return;
+    if (tRes.ok && Array.isArray(tRes.data)) STATE.data.team = tRes.data;
+    if (invRes.ok && invRes.data) {
+      STATE.data.invitations = Array.isArray(invRes.data.invitations) ? invRes.data.invitations : [];
+      STATE.data.emailDeliveryConfigured = !!invRes.data.email_delivery_configured;
+    }
+    if (STATE.route === "/app/team") renderAppModule();
   } else if (route === "/app/billing") {
-    const [subRes, invRes] = await Promise.all([
-      apiFetch("/api/billing/subscription"),
-      apiFetch("/api/billing/invoices")
-    ]);
+    const [subRes, invRes] = await Promise.all([apiFetch("/api/billing/subscription"), apiFetch("/api/billing/invoices")]);
     STATE.loadingModule = false;
     if (subRes.unauthorized || invRes.unauthorized || !STATE.authenticated) return;
-    if (subRes.ok && subRes.data) {
-      STATE.trial = {
-        status: subRes.data.status || "starter_limited",
-        plan_id: subRes.data.plan_id || "starter",
-        days_remaining: subRes.data.trial_days_remaining || 0,
-        can_start_trial: !!subRes.data.can_start_trial,
-        start_at: subRes.data.trial_start_at ? String(subRes.data.trial_start_at).slice(0, 10) : null,
-        end_at: subRes.data.trial_end_at ? String(subRes.data.trial_end_at).slice(0, 10) : null
-      };
-    }
-    if (invRes.ok && invRes.data && Array.isArray(invRes.data.invoices)) {
-      STATE.invoices = invRes.data.invoices;
-    }
+    if (subRes.ok && subRes.data) applySubscriptionData(subRes.data);
+    if (invRes.ok && invRes.data && Array.isArray(invRes.data.invoices)) STATE.invoices = invRes.data.invoices;
     if (STATE.route === "/app/billing") renderAppModule();
   } else if (route === "/app/ai-agents") {
     const res = await apiFetch("/api/ai/agents/search");
     STATE.loadingModule = false;
     if (res.unauthorized || !STATE.authenticated) return;
-    if (res.ok && res.data && Array.isArray(res.data.agents)) {
-      STATE.aiAgents = res.data.agents;
+    if (res.ok && res.data) {
+      if (Array.isArray(res.data.agents)) STATE.aiAgents = res.data.agents;
+      if (res.data.provider) STATE.aiProvider = res.data.provider;
     }
     if (STATE.route === "/app/ai-agents") renderAppModule();
+  } else if (route === "/app/security") {
+    const [pRes, mRes] = await Promise.all([apiFetch("/api/auth/providers", { skipAuthRedirect: true }), apiFetch("/api/auth/methods")]);
+    STATE.loadingModule = false;
+    if (mRes.unauthorized || !STATE.authenticated) return;
+    if (pRes.ok && pRes.data && pRes.data.providers) STATE.authProviders = pRes.data.providers;
+    if (mRes.ok && mRes.data && Array.isArray(mRes.data.methods)) STATE.authMethods = mRes.data.methods;
+    if (STATE.route === "/app/security") renderAppModule();
   } else {
     STATE.loadingModule = false;
   }
@@ -1005,7 +1070,7 @@ function renderAppShell() {
     ["/app/security", t("side_security")], ["/app/settings", t("side_settings")]
   ];
   document.getElementById("sidebarNav").innerHTML = nav.map(([p, lbl]) =>
-    `<button class="side-btn" ${STATE.route === p ? 'aria-current="page"' : ""} onclick="navigate('${p}');document.getElementById('appSidebar').classList.remove('mobile-open')"><span>${lbl}</span></button>`
+    `<button class="side-btn" ${STATE.route === p ? 'aria-current="page"' : ""} onclick="navigate('${p}');document.getElementById('appSidebar').classList.remove('mobile-open')"><span>${escHtml(lbl)}</span></button>`
   ).join("");
   const curOrg = STATE.orgs.find(o => o.id == STATE.activeOrgId) || STATE.orgs[0] || { id: 0, name: "Workspace", role: "owner" };
   document.getElementById("sideOrgTitle").textContent = curOrg.name;
@@ -1042,14 +1107,14 @@ async function handleOrgSwitch(val) {
 function toggleDemoData() {
   if (!STATE.demoLoaded) {
     STATE.data.customers = [{ name: "Demo Client (Sample)", company: "Sample Tech Pvt Ltd", email: "demo@example.invalid" }];
-    STATE.data.leads = [{ name: "Demo Prospect (Sample)", company: "Sample Retail Co", value: 85000 }];
-    STATE.data.finance = [{ type: "INCOME", category: "Sample Retainer", amount: 95000 }, { type: "EXPENSE", category: "Sample Cloud Cost", amount: 12000 }];
-    STATE.data.tasks = [{ title: "Review onboarding checklist (Sample)", status: "todo" }];
+    STATE.data.leads = [{ name: "Demo Prospect (Sample)", company: "Sample Retail Co", est_value: 85000, status: "NEW" }];
+    STATE.data.finance = [{ record_type: "INCOME", category: "Sample Retainer", amount: 95000 }, { record_type: "EXPENSE", category: "Sample Cloud Cost", amount: 12000 }];
+    STATE.data.tasks = [{ title: "Review onboarding checklist (Sample)", status: "TODO" }];
     STATE.demoLoaded = true;
     toast("Clearly labelled demo data loaded (preview only — not saved to database).");
   } else {
     STATE.demoLoaded = false;
-    STATE.data = { customers: [], leads: [], projects: [], tasks: [], finance: [], tickets: [], team: [] };
+    STATE.data = { customers: [], leads: [], projects: [], tasks: [], finance: [], financePnl: null, invoices: [], tickets: [], team: [], invitations: [], emailDeliveryConfigured: false };
     toast("Demo data cleared.");
     loadModuleData(STATE.route);
   }
@@ -1065,22 +1130,53 @@ function askConfirm(title, msg, cb) {
 function closeConfirm() { document.getElementById("confirmModal").classList.remove("open"); STATE.confirmCb = null; }
 function runConfirmedAction() { const fn = STATE.confirmCb; closeConfirm(); if (fn) fn(); }
 
-async function createProjectFromUi() {
-  const name = (document.getElementById("newProjName")?.value || "").trim();
-  const status = document.getElementById("newProjStatus")?.value || "ACTIVE";
-  if (!name) return toast("Please enter a project name.");
-  const res = await apiFetch("/api/projects", { method: "POST", body: { name, status } });
+/* ==================== MODULE ACTION HANDLERS (ALL SERVER-CONFIRMED) ==================== */
+async function openAgentChat(agentId) {
+  STATE.activeAgentId = agentId;
+  STATE.aiChatError = "";
+  STATE.aiLastResult = null;
+  STATE.aiHistory = [];
+  renderAppModule();
+  const hRes = await apiFetch(`/api/ai/history?agent_id=${encodeURIComponent(agentId)}&limit=10`);
+  if (hRes.unauthorized || !STATE.authenticated) return;
+  if (hRes.ok && hRes.data && Array.isArray(hRes.data.messages)) {
+    STATE.aiHistory = hRes.data.messages;
+  }
+  if (STATE.route === "/app/ai-agents" && STATE.activeAgentId === agentId) renderAppModule();
+}
+
+async function sendAgentPrompt() {
+  const agentId = STATE.activeAgentId;
+  const inp = document.getElementById("aiPromptInp");
+  const message = (inp?.value || "").trim();
+  if (!agentId) return;
+  if (message.length < 2) { STATE.aiChatError = t("err_req"); renderAppModule(); return; }
+  STATE.aiChatLoading = true;
+  STATE.aiChatError = "";
+  renderAppModule();
+  const res = await apiFetch(`/api/ai/agents/${encodeURIComponent(agentId)}/chat`, {
+    method: "POST",
+    body: { message }
+  });
+  STATE.aiChatLoading = false;
   if (res.unauthorized || !STATE.authenticated) return;
-  if (!res.ok) return toast(res.error || "Could not create project.");
-  toast("Project created.");
-  loadModuleData("/app/projects");
+  if (!res.ok || !res.data) {
+    STATE.aiChatError = res.error || "Unable to run agent right now.";
+    renderAppModule();
+    return;
+  }
+  STATE.aiLastResult = res.data;
+  if (res.data.provider) STATE.aiProvider = res.data.provider;
+  const hRes = await apiFetch(`/api/ai/history?agent_id=${encodeURIComponent(agentId)}&limit=10`);
+  if (hRes.ok && hRes.data && Array.isArray(hRes.data.messages)) STATE.aiHistory = hRes.data.messages;
+  renderAppModule();
 }
 
 async function createCustomerFromUi() {
   const name = (document.getElementById("newCustName")?.value || "").trim();
   const company = (document.getElementById("newCustCompany")?.value || "").trim();
   const email = (document.getElementById("newCustEmail")?.value || "").trim();
-  if (!name) return toast("Please enter a customer name.");
+  if (!name) return toast(t("err_req"));
   const res = await apiFetch("/api/customers", { method: "POST", body: { name, company, email } });
   if (res.unauthorized || !STATE.authenticated) return;
   if (!res.ok) return toast(res.error || "Could not create customer.");
@@ -1088,6 +1184,166 @@ async function createCustomerFromUi() {
   loadModuleData("/app/crm");
 }
 
+async function createLeadFromUi() {
+  const name = (document.getElementById("newLeadName")?.value || "").trim();
+  const company = (document.getElementById("newLeadCompany")?.value || "").trim();
+  const email = (document.getElementById("newLeadEmail")?.value || "").trim();
+  const est_value = Number(document.getElementById("newLeadVal")?.value || 0);
+  if (!name) return toast(t("err_req"));
+  const res = await apiFetch("/api/leads", { method: "POST", body: { name, company, email, est_value } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create lead.");
+  toast("Lead created.");
+  loadModuleData("/app/crm");
+}
+
+async function updateLeadFromUi(leadId) {
+  const status = document.getElementById(`leadStatus_${leadId}`)?.value;
+  const assigned_to = (document.getElementById(`leadAssignee_${leadId}`)?.value || "").trim();
+  const followup_at = (document.getElementById(`leadFollowup_${leadId}`)?.value || "").trim();
+  const res = await apiFetch(`/api/leads/${leadId}`, { method: "PATCH", body: { status, assigned_to, followup_at } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not update lead.");
+  toast("Lead updated.");
+  loadModuleData("/app/crm");
+}
+
+async function createProjectFromUi() {
+  const name = (document.getElementById("newProjName")?.value || "").trim();
+  const priority = document.getElementById("newProjPriority")?.value || "MEDIUM";
+  const deadline = (document.getElementById("newProjDeadline")?.value || "").trim();
+  if (!name) return toast(t("err_req"));
+  const res = await apiFetch("/api/projects", { method: "POST", body: { name, priority, deadline } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create project.");
+  toast("Project created.");
+  loadModuleData("/app/projects");
+}
+
+async function updateProjectFromUi(projId) {
+  const status = document.getElementById(`projStatus_${projId}`)?.value;
+  const progress = Number(document.getElementById(`projProg_${projId}`)?.value || 0);
+  const res = await apiFetch(`/api/projects/${projId}`, { method: "PATCH", body: { status, progress } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not update project.");
+  toast("Project updated.");
+  loadModuleData("/app/projects");
+}
+
+async function createTaskFromUi() {
+  const title = (document.getElementById("newTaskTitle")?.value || "").trim();
+  const priority = document.getElementById("newTaskPriority")?.value || "MEDIUM";
+  const assignee_email = (document.getElementById("newTaskAssignee")?.value || "").trim();
+  const due_date = (document.getElementById("newTaskDue")?.value || "").trim();
+  if (!title) return toast(t("err_req"));
+  const res = await apiFetch("/api/tasks", { method: "POST", body: { title, priority, assignee_email, due_date } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create task.");
+  toast("Task created.");
+  loadModuleData("/app/projects");
+}
+
+async function updateTaskFromUi(taskId) {
+  const status = document.getElementById(`taskStatus_${taskId}`)?.value;
+  const priority = document.getElementById(`taskPrio_${taskId}`)?.value;
+  const assignee_email = (document.getElementById(`taskAssignee_${taskId}`)?.value || "").trim();
+  const due_date = (document.getElementById(`taskDue_${taskId}`)?.value || "").trim();
+  const res = await apiFetch(`/api/tasks/${taskId}`, { method: "PATCH", body: { status, priority, assignee_email, due_date } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not update task.");
+  toast("Task updated.");
+  loadModuleData("/app/projects");
+}
+
+async function createFinanceRecordFromUi() {
+  const record_type = document.getElementById("finRecType")?.value || "INCOME";
+  const category = (document.getElementById("finRecCat")?.value || "").trim();
+  const amount = Number(document.getElementById("finRecAmt")?.value || 0);
+  const description = (document.getElementById("finRecDesc")?.value || "").trim();
+  if (!category || !(amount > 0)) return toast(t("err_req"));
+  const res = await apiFetch("/api/finance/records", { method: "POST", body: { record_type, category, amount, description } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not save finance record.");
+  toast("Finance record saved (bookkeeping entry).");
+  loadModuleData("/app/finance");
+}
+
+async function createInvoiceFromUi() {
+  const customer_name = (document.getElementById("invCustName")?.value || "").trim();
+  const amount = Number(document.getElementById("invAmt")?.value || 0);
+  const due_date = (document.getElementById("invDue")?.value || "").trim();
+  if (!customer_name || !(amount > 0) || due_date.length < 8) return toast(t("err_req"));
+  const res = await apiFetch("/api/invoices", { method: "POST", body: { customer_name, amount, due_date } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create invoice.");
+  toast("Invoice created (Pending).");
+  loadModuleData("/app/finance");
+}
+
+async function updateInvoiceStatusFromUi(invId) {
+  const status = document.getElementById(`invStatus_${invId}`)?.value;
+  const res = await apiFetch(`/api/invoices/${invId}/status`, { method: "PATCH", body: { status } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not update invoice status.");
+  toast("Invoice status updated.");
+  loadModuleData("/app/finance");
+}
+
+async function createTicketFromUi() {
+  const customer_name = (document.getElementById("supCust")?.value || "").trim();
+  const subject = (document.getElementById("supSubj")?.value || "").trim();
+  const priority = document.getElementById("supPrio")?.value || "MEDIUM";
+  const description = (document.getElementById("supDesc")?.value || "").trim();
+  if (!customer_name || !subject) return toast(t("err_req"));
+  const res = await apiFetch("/api/support/tickets", { method: "POST", body: { customer_name, subject, priority, description } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create ticket.");
+  toast("Support ticket created.");
+  loadModuleData("/app/support");
+}
+
+async function updateTicketFromUi(ticketId) {
+  const status = document.getElementById(`tktStatus_${ticketId}`)?.value;
+  const priority = document.getElementById(`tktPrio_${ticketId}`)?.value;
+  const assignee_email = (document.getElementById(`tktAssignee_${ticketId}`)?.value || "").trim();
+  const res = await apiFetch(`/api/support/tickets/${ticketId}`, { method: "PATCH", body: { status, priority, assignee_email } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not update ticket.");
+  toast("Support ticket updated.");
+  loadModuleData("/app/support");
+}
+
+async function sendTeamInvitationFromUi() {
+  const full_name = (document.getElementById("tmInvName")?.value || "").trim();
+  const email = (document.getElementById("tmInvEmail")?.value || "").trim();
+  const role = document.getElementById("tmInvRole")?.value || "member";
+  const department = (document.getElementById("tmInvDept")?.value || "Operations").trim();
+  if (!full_name || !email) return toast(t("err_req"));
+  const res = await apiFetch("/api/team/invitations", { method: "POST", body: { full_name, email, role, department } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not create invitation.");
+  toast(res.data?.message || "Secure invitation created.");
+  loadModuleData("/app/team");
+}
+
+async function revokeInvitationFromUi(invId) {
+  const res = await apiFetch(`/api/team/invitations/${invId}`, { method: "DELETE" });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not revoke invitation.");
+  toast("Invitation revoked.");
+  loadModuleData("/app/team");
+}
+
+async function updateMemberRoleFromUi(userId) {
+  const role = document.getElementById(`tmRole_${userId}`)?.value;
+  const res = await apiFetch(`/api/team/${userId}/role`, { method: "PATCH", body: { role } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not update role.");
+  toast("Member role updated.");
+  loadModuleData("/app/team");
+}
+
+/* ==================== MODULE RENDERING ==================== */
 function renderAppModule() {
   const root = document.getElementById("appRoot");
   const r = STATE.route;
@@ -1097,75 +1353,32 @@ function renderAppModule() {
   const leadCount = STATE.demoLoaded ? d.leads.length : (s?.total_leads ?? d.leads.length);
   const projCount = STATE.demoLoaded ? d.projects.length : (s?.active_projects ?? d.projects.length);
   const netProfit = STATE.demoLoaded
-    ? (d.finance.filter(x => x.type === "INCOME").reduce((acc, x) => acc + x.amount, 0) - d.finance.filter(x => x.type === "EXPENSE").reduce((acc, x) => acc + x.amount, 0))
+    ? (d.finance.filter(x => (x.record_type || x.type) === "INCOME").reduce((acc, x) => acc + x.amount, 0) - d.finance.filter(x => (x.record_type || x.type) === "EXPENSE").reduce((acc, x) => acc + x.amount, 0))
     : (s?.net_profit ?? 0);
 
   if (r === "/app/dashboard") {
     document.title = t("side_dashboard") + " — NEXORA OS";
     const trialHtml = STATE.trial.can_start_trial
-      ? `<div class="trial-banner"><span>${t("trial_banner")}</span><button class="btn btn-primary" onclick="startTrialUi()">${t("start_trial")}</button></div>`
+      ? `<div class="trial-banner"><span>${escHtml(t("trial_banner"))}</span><button class="btn btn-primary" onclick="startTrialUi()">${escHtml(t("start_trial"))}</button></div>`
       : STATE.trial.status === "trialing"
-        ? `<div class="trial-banner"><span><strong>Growth Trial Active:</strong> ${STATE.trial.days_remaining} days remaining (ends ${escHtml(STATE.trial.end_at)}). Your data is never deleted when the trial ends.</span><button class="btn" onclick="navigate('/app/billing')">Manage Plan</button></div>`
+        ? `<div class="trial-banner"><span><strong>Growth Trial Active:</strong> ${STATE.trial.days_remaining} days remaining (${escHtml(STATE.trial.end_at)}).</span><button class="btn" onclick="navigate('/app/billing')">${escHtml(t("side_billing"))}</button></div>`
         : "";
     const isEmpty = !custCount && !leadCount && !projCount && !netProfit;
     root.innerHTML = trialHtml + `
-      <div class="sec-head"><h1>${t("w_kpi")}</h1>${STATE.demoLoaded ? `<span class="badge warn">DEMO DATA ACTIVE</span>` : `<span class="badge ok">Real Workspace Data</span>`}</div>
-      ${isEmpty ? `<div class="empty" style="margin-bottom:16px"><p style="margin-bottom:12px">${t("empty_dash")}</p><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="navigate('/app/crm')">Add First Customer</button><button class="btn" onclick="navigate('/app/projects')">Create First Project</button><button class="btn" onclick="navigate('/app/ai-agents')">Explore AI Agents</button></div></div>` : ""}
+      <div class="sec-head"><h1>${escHtml(t("w_kpi"))}</h1>${STATE.demoLoaded ? `<span class="badge warn">DEMO DATA ACTIVE</span>` : `<span class="badge ok">${escHtml(STATE.trial.plan_id)} (${escHtml(STATE.trial.status)})</span>`}</div>
+      ${isEmpty ? `<div class="empty" style="margin-bottom:16px"><p style="margin-bottom:12px">${escHtml(t("empty_dash"))}</p><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="navigate('/app/crm')">${escHtml(t("crm_add_cust"))}</button><button class="btn" onclick="navigate('/app/projects')">${escHtml(t("proj_create"))}</button><button class="btn" onclick="navigate('/app/ai-agents')">${escHtml(t("side_ai"))}</button></div></div>` : ""}
       <div class="grid-4" style="margin-bottom:16px">
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Customers</div><div style="font-size:26px;font-weight:800;margin-top:4px">${custCount}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Active Leads</div><div style="font-size:26px;font-weight:800;margin-top:4px">${leadCount}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Active Projects</div><div style="font-size:26px;font-weight:800;margin-top:4px">${projCount}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Actual Net Profit</div><div style="font-size:26px;font-weight:800;margin-top:4px">₹${Number(netProfit).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("crm_cust_dir"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">${custCount}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("crm_lead_pipe"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">${leadCount}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("proj_list"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">${projCount}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("w_chart"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">₹${Number(netProfit).toLocaleString("en-IN")}</div></div>
       </div>
-      <div class="card"><h2 style="font-size:16px;margin-bottom:10px">${t("w_checklist")}</h2>
+      <div class="card"><h2 style="font-size:16px;margin-bottom:10px">${escHtml(t("w_checklist"))}</h2>
         <div style="display:flex;flex-direction:column;gap:8px;font-size:13.5px">
-          <div><span class="badge ${custCount?"ok":"warn"}">${custCount?"Done":"Next"}</span> Add your first customer in CRM &amp; Leads</div>
-          <div><span class="badge ${projCount?"ok":"warn"}">${projCount?"Done":"Next"}</span> Create a project in Projects &amp; Tasks</div>
-          <div><span class="badge ${!STATE.trial.can_start_trial?"ok":"warn"}">${!STATE.trial.can_start_trial?"Done":"Next"}</span> Start your 30-day free workspace trial or review plans</div>
-          <div><span class="badge ok">Ready</span> Choose from 9 accessible themes and English/Hindi in Preferences</div>
+          <div><span class="badge ${custCount?"ok":"warn"}">${custCount?"Done":"Next"}</span> ${escHtml(t("crm_add_cust"))}</div>
+          <div><span class="badge ${projCount?"ok":"warn"}">${projCount?"Done":"Next"}</span> ${escHtml(t("proj_create"))}</div>
+          <div><span class="badge ${!STATE.trial.can_start_trial?"ok":"warn"}">${!STATE.trial.can_start_trial?"Done":"Next"}</span> ${escHtml(t("bill_plan_title"))}</div>
         </div>
-      </div>`;
-  }
-  else if (r === "/app/projects") {
-    document.title = t("side_projects") + " — NEXORA OS";
-    const projects = STATE.data.projects || [];
-    const tasks = STATE.data.tasks || [];
-    root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_projects")}</h1><span class="badge ok">${projects.length} projects • ${tasks.length} tasks</span></div>
-      <div class="card" style="margin-bottom:16px">
-        <h2 style="font-size:15px;margin-bottom:10px">Create Project</h2>
-        <div class="grid-3">
-          <div><label for="newProjName">Project Name</label><input id="newProjName" placeholder="e.g. Website Relaunch" /></div>
-          <div><label for="newProjStatus">Status</label><select id="newProjStatus"><option value="ACTIVE">Active</option><option value="PLANNING">Planning</option><option value="COMPLETED">Completed</option></select></div>
-          <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="createProjectFromUi()">Add Project</button></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2 style="font-size:15px;margin-bottom:10px">Workspace Projects</h2>
-        ${projects.length
-          ? `<table><thead><tr><th>Name</th><th>Status</th><th>Progress</th></tr></thead><tbody>${projects.map(p => `<tr><td>${escHtml(p.name)}</td><td><span class="badge ok">${escHtml(p.status || "ACTIVE")}</span></td><td>${Number(p.progress_pct || 0)}%</td></tr>`).join("")}</tbody></table>`
-          : `<div class="empty">No projects yet. Add your first project above to track milestones and tasks.</div>`}
-      </div>`;
-  }
-  else if (r === "/app/crm") {
-    document.title = t("side_crm") + " — NEXORA OS";
-    const customers = STATE.data.customers || [];
-    root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_crm")}</h1><span class="badge ok">${customers.length} customers</span></div>
-      <div class="card" style="margin-bottom:16px">
-        <h2 style="font-size:15px;margin-bottom:10px">Add Customer</h2>
-        <div class="grid-3">
-          <div><label for="newCustName">Full Name</label><input id="newCustName" placeholder="Customer name" /></div>
-          <div><label for="newCustCompany">Company</label><input id="newCustCompany" placeholder="Company name" /></div>
-          <div><label for="newCustEmail">Email</label><input id="newCustEmail" type="email" placeholder="name@company.com" /></div>
-        </div>
-        <div style="margin-top:10px"><button class="btn btn-primary" onclick="createCustomerFromUi()">Save Customer</button></div>
-      </div>
-      <div class="card">
-        <h2 style="font-size:15px;margin-bottom:10px">Customer Directory</h2>
-        ${customers.length
-          ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th></tr></thead><tbody>${customers.map(c => `<tr><td>${escHtml(c.name)}</td><td>${escHtml(c.company || "")}</td><td>${escHtml(c.email || "")}</td></tr>`).join("")}</tbody></table>`
-          : `<div class="empty">No customers recorded yet.</div>`}
       </div>`;
   }
   else if (r === "/app/ai-agents") {
@@ -1178,56 +1391,357 @@ function renderAppModule() {
       if (f.capability && !(a.capabilities || []).includes(f.capability)) return false;
       return true;
     });
+    const activeAgent = pool.find(a => a.id === STATE.activeAgentId);
+    const provBanner = STATE.aiProvider?.external_llm_configured
+      ? `<div class="card" style="margin-bottom:16px;border-color:var(--ok)"><span class="badge ok">External LLM Configured</span> <span style="font-size:13px;color:var(--muted);margin-left:8px">${escHtml(t("ai_ext_notice"))}</span></div>`
+      : `<div class="card" style="margin-bottom:16px;border-color:var(--warn)"><span class="badge warn">Local DB-Grounded Mode</span> <span style="font-size:13px;color:var(--muted);margin-left:8px">${escHtml(t("ai_local_notice"))}</span></div>`;
+
+    let chatPanel = "";
+    if (activeAgent) {
+      const res = STATE.aiLastResult;
+      const factsJson = res && res.real_data ? JSON.stringify(res.real_data, null, 2) : "";
+      const suggs = res && Array.isArray(res.ai_suggestions) ? res.ai_suggestions : [];
+      const acts = res && Array.isArray(res.actions_taken) ? res.actions_taken : [];
+      chatPanel = `<div class="card" style="margin-bottom:16px;border-color:var(--accent)">
+        <div class="sec-head">
+          <div><strong>${escHtml(activeAgent.name)}</strong> <span class="badge">${escHtml(activeAgent.category)}</span></div>
+          <button class="btn" onclick="STATE.activeAgentId=null;STATE.aiLastResult=null;STATE.aiChatError='';renderAppModule()">${escHtml(t("ai_close_btn"))}</button>
+        </div>
+        ${STATE.aiChatError ? `<div class="alert-box" role="alert">${escHtml(STATE.aiChatError)}</div>` : ""}
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <input id="aiPromptInp" style="flex:1;min-width:220px" placeholder="${escHtml(t("ai_prompt_ph"))}" />
+          <button id="aiSendBtn" class="btn btn-primary" ${STATE.aiChatLoading ? "disabled" : ""} onclick="sendAgentPrompt()">${escHtml(STATE.aiChatLoading ? t("ai_sending") : t("ai_send_btn"))}</button>
+        </div>
+        ${res ? `<div class="grid-2">
+          <div class="card" style="background:var(--surface-2)"><span class="badge ok">${escHtml(t("ai_facts_title"))}</span><pre style="margin-top:8px;font-size:12px;white-space:pre-wrap;overflow:auto;max-height:220px">${escHtml(factsJson)}</pre></div>
+          <div class="card" style="background:var(--surface-2)"><span class="badge warn">${escHtml(t("ai_suggestions_title"))}</span><p style="margin-top:8px;font-size:13.5px">${escHtml(res.reply || "")}</p>${suggs.length ? `<ul style="margin-top:8px;padding-left:18px;font-size:13px">${suggs.map(x => `<li>${escHtml(x)}</li>`).join("")}</ul>` : ""}${acts.length ? `<div style="margin-top:10px"><strong>${escHtml(t("ai_actions_title"))}:</strong> ${acts.map(a => `<span class="badge ok">${escHtml(a)}</span>`).join(" ")}</div>` : ""}</div>
+        </div>` : `<div class="empty">${escHtml(STATE.aiChatLoading ? t("ai_sending") : t("ai_empty_chat"))}</div>`}
+        ${STATE.aiHistory.length ? `<div style="margin-top:12px;font-size:12.5px;color:var(--muted)"><strong>Recent History (${STATE.aiHistory.length}):</strong> ${STATE.aiHistory.slice(0, 4).map(h => `<div>[${escHtml(h.role)}] ${escHtml(h.message)}</div>`).join("")}</div>` : ""}
+      </div>`;
+    }
+
     root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_ai")}</h1><span class="badge ok">${matched.length} of ${pool.length} shown</span></div>
+      <div class="sec-head"><h1>${escHtml(t("side_ai"))}</h1><span class="badge ok">${matched.length} / ${pool.length}</span></div>
+      ${provBanner}
+      ${chatPanel}
       <div class="card" style="margin-bottom:16px">
         <div class="grid-3">
-          <div><label for="aiSearchInp">Search Agents</label><input id="aiSearchInp" value="${escHtml(f.q)}" placeholder="${t("ai_search_ph")}" oninput="STATE.aiFilter.q=this.value;renderAppModule()" /></div>
+          <div><label for="aiSearchInp">${escHtml(t("search_label"))}</label><input id="aiSearchInp" value="${escHtml(f.q)}" placeholder="${escHtml(t("ai_search_ph"))}" oninput="STATE.aiFilter.q=this.value;renderAppModule()" /></div>
           <div><label for="aiCatSel">Category</label><select id="aiCatSel" onchange="STATE.aiFilter.category=this.value;renderAppModule()">
-            <option value="">All Categories</option>${["Revenue","Growth","Finance","Analytics","Support","Operations"].map(c => `<option value="${c}" ${f.category===c?"selected":""}>${c}</option>`).join("")}
+            <option value="">All</option>${["Revenue","Growth","Finance","Analytics","Support","Operations"].map(c => `<option value="${c}" ${f.category===c?"selected":""}>${c}</option>`).join("")}
           </select></div>
           <div><label for="aiCapSel">Capability</label><select id="aiCapSel" onchange="STATE.aiFilter.capability=this.value;renderAppModule()">
-            <option value="">All Capabilities</option>${["lead_scoring","pnl_analysis","task_creation","reply_drafting","executive_summary","campaign_analysis"].map(c => `<option value="${c}" ${f.capability===c?"selected":""}>${c}</option>`).join("")}
+            <option value="">All</option>${["lead_scoring","pnl_analysis","task_creation","reply_drafting","executive_summary","campaign_analysis"].map(c => `<option value="${c}" ${f.capability===c?"selected":""}>${c}</option>`).join("")}
           </select></div>
         </div>
-        <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${t("clear_filters")}</button></div>
+        <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${escHtml(t("clear_filters"))}</button></div>
       </div>
       ${matched.length ? `<div class="grid-3">${matched.map(a => `<div class="card">
-        <div class="sec-head"><strong>${escHtml(a.name)}</strong><span class="badge ok">${escHtml(a.status)}</span></div>
+        <div class="sec-head"><strong>${escHtml(a.name)}</strong><span class="badge ok">${escHtml(a.category)}</span></div>
         <p style="font-size:13.5px;color:var(--muted);margin-bottom:10px">${escHtml(a.role)}</p>
-        <div style="display:flex;gap:5px;flex-wrap:wrap">${(a.capabilities || []).map(c => `<span class="badge">${escHtml(c)}</span>`).join("")}</div>
-      </div>`).join("")}</div>` : `<div class="empty"><p style="margin-bottom:12px">${t("ai_no_match")}</p><button class="btn btn-primary" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${t("clear_filters")}</button></div>`}`;
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px">${(a.capabilities || []).map(c => `<span class="badge">${escHtml(c)}</span>`).join("")}</div>
+        <button class="btn btn-primary" onclick="openAgentChat('${escHtml(a.id)}')">${escHtml(t("ai_open_btn"))}</button>
+      </div>`).join("")}</div>` : `<div class="empty"><p style="margin-bottom:12px">${escHtml(t("ai_no_match"))}</p><button class="btn btn-primary" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${escHtml(t("clear_filters"))}</button></div>`}`;
+  }
+  else if (r === "/app/crm") {
+    document.title = t("side_crm") + " — NEXORA OS";
+    const q = STATE.crmFilter.q.trim().toLowerCase();
+    const lStatus = STATE.crmFilter.leadStatus;
+    const customers = (STATE.data.customers || []).filter(c => !q || `${c.name} ${c.company || ""} ${c.email || ""}`.toLowerCase().includes(q));
+    const leads = (STATE.data.leads || []).filter(l => {
+      if (q && !`${l.name} ${l.company || ""} ${l.email || ""} ${l.assigned_to || ""}`.toLowerCase().includes(q)) return false;
+      if (lStatus && (l.status || "") !== lStatus) return false;
+      return true;
+    });
+    root.innerHTML = `
+      <div class="sec-head"><h1>${escHtml(t("side_crm"))}</h1><span class="badge ok">${customers.length} • ${leads.length}</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="grid-2">
+          <div><label for="crmSearchInp">${escHtml(t("search_label"))}</label><input id="crmSearchInp" value="${escHtml(STATE.crmFilter.q)}" placeholder="${escHtml(t("crm_search_ph"))}" oninput="STATE.crmFilter.q=this.value;renderAppModule()" /></div>
+          <div><label for="crmLeadStatusSel">${escHtml(t("status_label"))} (Leads)</label><select id="crmLeadStatusSel" onchange="STATE.crmFilter.leadStatus=this.value;renderAppModule()">
+            <option value="">All</option>${["NEW","CONTACTED","QUALIFIED","PROPOSAL","WON","LOST"].map(st => `<option value="${st}" ${lStatus===st?"selected":""}>${st}</option>`).join("")}
+          </select></div>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:16px">
+        <div class="card">
+          <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("crm_add_cust"))}</h2>
+          <div class="field"><label for="newCustName">${escHtml(t("auth_full_name"))}</label><input id="newCustName" /></div>
+          <div class="field"><label for="newCustCompany">${escHtml(t("auth_company"))}</label><input id="newCustCompany" /></div>
+          <div class="field"><label for="newCustEmail">${escHtml(t("auth_email"))}</label><input id="newCustEmail" type="email" /></div>
+          <button class="btn btn-primary" onclick="createCustomerFromUi()">${escHtml(t("crm_save_cust"))}</button>
+        </div>
+        <div class="card">
+          <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("crm_add_lead"))}</h2>
+          <div class="field"><label for="newLeadName">${escHtml(t("auth_full_name"))}</label><input id="newLeadName" /></div>
+          <div class="field"><label for="newLeadCompany">${escHtml(t("auth_company"))}</label><input id="newLeadCompany" /></div>
+          <div class="grid-2">
+            <div class="field"><label for="newLeadEmail">${escHtml(t("auth_email"))}</label><input id="newLeadEmail" type="email" /></div>
+            <div class="field"><label for="newLeadVal">Value (₹)</label><input id="newLeadVal" type="number" min="0" value="0" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="createLeadFromUi()">${escHtml(t("crm_save_lead"))}</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:8px">${escHtml(t("crm_cust_dir"))}</h2>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px">${escHtml(t("crm_cust_edit_note"))}</p>
+        ${customers.length ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th></tr></thead><tbody>${customers.map(c => `<tr><td>${escHtml(c.name)}</td><td>${escHtml(c.company || "")}</td><td>${escHtml(c.email || "")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("crm_no_cust"))}</div>`}
+      </div>
+      <div class="card">
+        <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("crm_lead_pipe"))}</h2>
+        ${leads.length ? `<table><thead><tr><th>Lead</th><th>${escHtml(t("status_label"))}</th><th>${escHtml(t("assignee_label"))}</th><th>Follow-up</th><th></th></tr></thead><tbody>${leads.map(l => `<tr>
+          <td><strong>${escHtml(l.name)}</strong><div style="font-size:12px;color:var(--muted)">${escHtml(l.company || "")}</div></td>
+          <td><select id="leadStatus_${l.id}">${["NEW","CONTACTED","QUALIFIED","PROPOSAL","WON","LOST"].map(st => `<option value="${st}" ${l.status===st?"selected":""}>${st}</option>`).join("")}</select></td>
+          <td><input id="leadAssignee_${l.id}" value="${escHtml(l.assigned_to || "")}" placeholder="owner@company.com" /></td>
+          <td><input id="leadFollowup_${l.id}" type="date" value="${escHtml((l.followup_at || "").slice(0,10))}" /></td>
+          <td><button class="btn" onclick="updateLeadFromUi(${l.id})">${escHtml(t("save_btn"))}</button></td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("crm_no_leads"))}</div>`}
+      </div>`;
+  }
+  else if (r === "/app/projects") {
+    document.title = t("side_projects") + " — NEXORA OS";
+    const q = STATE.projFilter.q.trim().toLowerCase();
+    const tStat = STATE.projFilter.taskStatus;
+    const projects = (STATE.data.projects || []).filter(p => !q || `${p.name} ${p.status || ""}`.toLowerCase().includes(q));
+    const tasks = (STATE.data.tasks || []).filter(tk => {
+      if (q && !`${tk.title} ${tk.assignee_email || ""}`.toLowerCase().includes(q)) return false;
+      if (tStat && (tk.status || "").toUpperCase() !== tStat) return false;
+      return true;
+    });
+    root.innerHTML = `
+      <div class="sec-head"><h1>${escHtml(t("side_projects"))}</h1><span class="badge ok">${projects.length} • ${tasks.length}</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="grid-2">
+          <div><label for="projSearchInp">${escHtml(t("search_label"))}</label><input id="projSearchInp" value="${escHtml(STATE.projFilter.q)}" oninput="STATE.projFilter.q=this.value;renderAppModule()" /></div>
+          <div><label for="taskStatusFilter">${escHtml(t("status_label"))} (${escHtml(t("task_list"))})</label><select id="taskStatusFilter" onchange="STATE.projFilter.taskStatus=this.value;renderAppModule()">
+            <option value="">All</option>${["TODO","IN_PROGRESS","DONE"].map(st => `<option value="${st}" ${tStat===st?"selected":""}>${st}</option>`).join("")}
+          </select></div>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:16px">
+        <div class="card">
+          <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("proj_create"))}</h2>
+          <div class="field"><label for="newProjName">Project Name</label><input id="newProjName" /></div>
+          <div class="grid-2">
+            <div class="field"><label for="newProjPriority">${escHtml(t("priority_label"))}</label><select id="newProjPriority"><option value="LOW">LOW</option><option value="MEDIUM" selected>MEDIUM</option><option value="HIGH">HIGH</option></select></div>
+            <div class="field"><label for="newProjDeadline">${escHtml(t("due_date_label"))}</label><input id="newProjDeadline" type="date" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="createProjectFromUi()">${escHtml(t("proj_add_btn"))}</button>
+        </div>
+        <div class="card">
+          <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("task_create"))}</h2>
+          <div class="field"><label for="newTaskTitle">Task Title</label><input id="newTaskTitle" /></div>
+          <div class="grid-3">
+            <div class="field"><label for="newTaskPriority">${escHtml(t("priority_label"))}</label><select id="newTaskPriority"><option value="LOW">LOW</option><option value="MEDIUM" selected>MEDIUM</option><option value="HIGH">HIGH</option></select></div>
+            <div class="field"><label for="newTaskAssignee">${escHtml(t("assignee_label"))}</label><input id="newTaskAssignee" type="email" /></div>
+            <div class="field"><label for="newTaskDue">${escHtml(t("due_date_label"))}</label><input id="newTaskDue" type="date" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="createTaskFromUi()">${escHtml(t("task_add_btn"))}</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("proj_list"))}</h2>
+        ${projects.length ? `<table><thead><tr><th>Name</th><th>${escHtml(t("status_label"))}</th><th>Progress %</th><th></th></tr></thead><tbody>${projects.map(p => `<tr>
+          <td>${escHtml(p.name)}</td>
+          <td><select id="projStatus_${p.id}">${["ACTIVE","ON_HOLD","COMPLETED"].map(st => `<option value="${st}" ${(p.status||"ACTIVE")===st?"selected":""}>${st}</option>`).join("")}</select></td>
+          <td><input id="projProg_${p.id}" type="number" min="0" max="100" value="${Number(p.progress || 0)}" style="width:84px" /></td>
+          <td><button class="btn" onclick="updateProjectFromUi(${p.id})">${escHtml(t("save_btn"))}</button></td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("proj_empty"))}</div>`}
+      </div>
+      <div class="card">
+        <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("task_list"))}</h2>
+        ${tasks.length ? `<table><thead><tr><th>Task</th><th>${escHtml(t("status_label"))}</th><th>${escHtml(t("priority_label"))}</th><th>${escHtml(t("assignee_label"))}</th><th>${escHtml(t("due_date_label"))}</th><th></th></tr></thead><tbody>${tasks.map(tk => `<tr>
+          <td>${escHtml(tk.title)}</td>
+          <td><select id="taskStatus_${tk.id}">${["TODO","IN_PROGRESS","DONE"].map(st => `<option value="${st}" ${(tk.status||"TODO").toUpperCase()===st?"selected":""}>${st}</option>`).join("")}</select></td>
+          <td><select id="taskPrio_${tk.id}">${["LOW","MEDIUM","HIGH"].map(pr => `<option value="${pr}" ${(tk.priority||"MEDIUM").toUpperCase()===pr?"selected":""}>${pr}</option>`).join("")}</select></td>
+          <td><input id="taskAssignee_${tk.id}" value="${escHtml(tk.assignee_email || "")}" /></td>
+          <td><input id="taskDue_${tk.id}" type="date" value="${escHtml((tk.due_date || "").slice(0,10))}" /></td>
+          <td><button class="btn" onclick="updateTaskFromUi(${tk.id})">${escHtml(t("save_btn"))}</button></td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("task_empty"))}</div>`}
+      </div>`;
+  }
+  else if (r === "/app/finance") {
+    document.title = t("side_finance") + " — NEXORA OS";
+    const pnl = STATE.data.financePnl || { total_income: 0, total_expenses: 0, net_profit: 0 };
+    const q = STATE.finFilter.q.trim().toLowerCase();
+    const rType = STATE.finFilter.recType;
+    const iStat = STATE.finFilter.invStatus;
+    const records = (STATE.data.finance || []).filter(rec => {
+      if (q && !`${rec.category} ${rec.description || ""}`.toLowerCase().includes(q)) return false;
+      if (rType && rec.record_type !== rType) return false;
+      return true;
+    });
+    const invoices = (STATE.data.invoices || []).filter(inv => {
+      if (q && !`${inv.invoice_number} ${inv.customer_name}`.toLowerCase().includes(q)) return false;
+      if (iStat && inv.status !== iStat) return false;
+      return true;
+    });
+    root.innerHTML = `
+      <div class="sec-head"><h1>${escHtml(t("side_finance"))}</h1><span class="badge warn">${escHtml(t("bill_live_badge"))}</span></div>
+      <div class="card" style="margin-bottom:16px;border-color:var(--warn)"><p style="font-size:13.5px;color:var(--muted)">${escHtml(t("fin_notice"))}</p></div>
+      <div class="grid-3" style="margin-bottom:16px">
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Bookkeeping Income</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.total_income || 0).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Bookkeeping Expenses</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.total_expenses || 0).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Net P&amp;L (Recorded)</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.net_profit || 0).toLocaleString("en-IN")}</div></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:16px">
+        <div class="card">
+          <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("fin_add_rec"))}</h2>
+          <div class="grid-2">
+            <div class="field"><label for="finRecType">Type</label><select id="finRecType"><option value="INCOME">INCOME (Ledger)</option><option value="EXPENSE">EXPENSE (Ledger)</option></select></div>
+            <div class="field"><label for="finRecAmt">Amount (₹)</label><input id="finRecAmt" type="number" min="1" /></div>
+          </div>
+          <div class="field"><label for="finRecCat">Category</label><input id="finRecCat" placeholder="e.g. Consulting, Hosting" /></div>
+          <div class="field"><label for="finRecDesc">Description</label><input id="finRecDesc" /></div>
+          <button class="btn btn-primary" onclick="createFinanceRecordFromUi()">${escHtml(t("fin_save_rec"))}</button>
+        </div>
+        <div class="card">
+          <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("fin_add_inv"))}</h2>
+          <div class="field"><label for="invCustName">Customer Name</label><input id="invCustName" /></div>
+          <div class="grid-2">
+            <div class="field"><label for="invAmt">Amount (₹)</label><input id="invAmt" type="number" min="1" /></div>
+            <div class="field"><label for="invDue">${escHtml(t("due_date_label"))}</label><input id="invDue" type="date" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="createInvoiceFromUi()">${escHtml(t("fin_save_inv"))}</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("fin_rec_title"))}</h2><span class="badge">Ledger Only — Not Payment Verification</span></div>
+        ${records.length ? `<table><thead><tr><th>Type</th><th>Category</th><th>Amount</th><th>Date</th></tr></thead><tbody>${records.map(rec => `<tr><td><span class="badge">${escHtml(rec.record_type)}</span></td><td>${escHtml(rec.category)}</td><td>₹${Number(rec.amount).toLocaleString("en-IN")}</td><td>${escHtml(rec.record_date || "")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("fin_no_rec"))}</div>`}
+      </div>
+      <div class="card">
+        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("fin_inv_title"))}</h2><span class="badge warn">Manual Status</span></div>
+        ${invoices.length ? `<table><thead><tr><th>Invoice #</th><th>Customer</th><th>Amount</th><th>${escHtml(t("status_label"))}</th><th></th></tr></thead><tbody>${invoices.map(inv => `<tr>
+          <td>${escHtml(inv.invoice_number)}</td><td>${escHtml(inv.customer_name)}</td><td>₹${Number(inv.amount).toLocaleString("en-IN")}</td>
+          <td><select id="invStatus_${inv.id}">${["PENDING","PAID","OVERDUE","CANCELLED"].map(st => `<option value="${st}" ${inv.status===st?"selected":""}>${st}</option>`).join("")}</select></td>
+          <td><button class="btn" onclick="updateInvoiceStatusFromUi(${inv.id})">${escHtml(t("save_btn"))}</button></td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("fin_no_inv"))}</div>`}
+      </div>`;
+  }
+  else if (r === "/app/support") {
+    document.title = t("side_support") + " — NEXORA OS";
+    const q = STATE.supFilter.q.trim().toLowerCase();
+    const sStat = STATE.supFilter.status;
+    const tickets = (STATE.data.tickets || []).filter(tk => {
+      if (q && !`${tk.ticket_number || ""} ${tk.customer_name} ${tk.subject}`.toLowerCase().includes(q)) return false;
+      if (sStat && tk.status !== sStat) return false;
+      return true;
+    });
+    root.innerHTML = `
+      <div class="sec-head"><h1>${escHtml(t("side_support"))}</h1><span class="badge ok">${tickets.length}</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("sup_create"))}</h2>
+        <div class="grid-3">
+          <div class="field"><label for="supCust">Customer</label><input id="supCust" /></div>
+          <div class="field"><label for="supSubj">Subject</label><input id="supSubj" /></div>
+          <div class="field"><label for="supPrio">${escHtml(t("priority_label"))}</label><select id="supPrio"><option value="LOW">LOW</option><option value="MEDIUM" selected>MEDIUM</option><option value="HIGH">HIGH</option><option value="URGENT">URGENT</option></select></div>
+        </div>
+        <div class="field"><label for="supDesc">Description</label><textarea id="supDesc" rows="2"></textarea></div>
+        <button class="btn btn-primary" onclick="createTicketFromUi()">${escHtml(t("sup_save"))}</button>
+      </div>
+      <div class="card">
+        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("sup_list"))}</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input style="width:200px" value="${escHtml(STATE.supFilter.q)}" placeholder="${escHtml(t("search_label"))}" oninput="STATE.supFilter.q=this.value;renderAppModule()" />
+            <select style="width:150px" onchange="STATE.supFilter.status=this.value;renderAppModule()"><option value="">All</option>${["OPEN","IN_PROGRESS","RESOLVED","CLOSED"].map(st => `<option value="${st}" ${sStat===st?"selected":""}>${st}</option>`).join("")}</select>
+          </div>
+        </div>
+        ${tickets.length ? `<table><thead><tr><th>Ticket</th><th>${escHtml(t("status_label"))}</th><th>${escHtml(t("priority_label"))}</th><th>${escHtml(t("assignee_label"))}</th><th></th></tr></thead><tbody>${tickets.map(tk => `<tr>
+          <td><strong>${escHtml(tk.ticket_number || "#" + tk.id)}</strong> — ${escHtml(tk.subject)}<div style="font-size:12px;color:var(--muted)">${escHtml(tk.customer_name)}</div></td>
+          <td><select id="tktStatus_${tk.id}">${["OPEN","IN_PROGRESS","RESOLVED","CLOSED"].map(st => `<option value="${st}" ${tk.status===st?"selected":""}>${st}</option>`).join("")}</select></td>
+          <td><select id="tktPrio_${tk.id}">${["LOW","MEDIUM","HIGH","URGENT"].map(pr => `<option value="${pr}" ${tk.priority===pr?"selected":""}>${pr}</option>`).join("")}</select></td>
+          <td><input id="tktAssignee_${tk.id}" value="${escHtml(tk.assignee_email || "")}" /></td>
+          <td><button class="btn" onclick="updateTicketFromUi(${tk.id})">${escHtml(t("save_btn"))}</button></td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("sup_empty"))}</div>`}
+      </div>`;
+  }
+  else if (r === "/app/team") {
+    document.title = t("side_team") + " — NEXORA OS";
+    const members = STATE.data.team || [];
+    const invs = STATE.data.invitations || [];
+    root.innerHTML = `
+      <div class="sec-head"><h1>${escHtml(t("side_team"))}</h1><span class="badge ok">${members.length}</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:6px">${escHtml(t("team_invite_title"))}</h2>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">${escHtml(t("team_invite_sub"))}</p>
+        <div class="grid-4">
+          <div class="field"><label for="tmInvName">${escHtml(t("auth_full_name"))}</label><input id="tmInvName" /></div>
+          <div class="field"><label for="tmInvEmail">${escHtml(t("auth_work_email"))}</label><input id="tmInvEmail" type="email" /></div>
+          <div class="field"><label for="tmInvRole">${escHtml(t("role_label"))}</label><select id="tmInvRole"><option value="member">member</option><option value="manager">manager</option><option value="admin">admin</option><option value="viewer">viewer</option></select></div>
+          <div class="field"><label for="tmInvDept">${escHtml(t("dept_label"))}</label><input id="tmInvDept" value="Operations" /></div>
+        </div>
+        <button class="btn btn-primary" onclick="sendTeamInvitationFromUi()">${escHtml(t("team_invite_btn"))}</button>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("team_members"))}</h2>
+        ${members.length ? `<table><thead><tr><th>Name</th><th>Email</th><th>${escHtml(t("role_label"))}</th><th></th></tr></thead><tbody>${members.map(m => `<tr>
+          <td>${escHtml(m.full_name)}</td><td>${escHtml(m.email)}</td>
+          <td>${m.role === "owner" ? `<span class="badge ok">owner</span>` : `<select id="tmRole_${m.id}">${["admin","manager","employee","member","viewer"].map(rl => `<option value="${rl}" ${m.role===rl?"selected":""}>${rl}</option>`).join("")}</select>`}</td>
+          <td>${m.role === "owner" ? "" : `<button class="btn" onclick="updateMemberRoleFromUi(${m.id})">${escHtml(t("save_btn"))}</button>`}</td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">No members loaded.</div>`}
+      </div>
+      <div class="card">
+        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("team_pending"))}</h2><span class="badge ${STATE.data.emailDeliveryConfigured ? "ok" : "warn"}">${STATE.data.emailDeliveryConfigured ? "Email Delivery Active" : "Set SMTP_HOST or EMAIL_PROVIDER for Email Delivery"}</span></div>
+        ${invs.length ? `<table><thead><tr><th>Email</th><th>${escHtml(t("role_label"))}</th><th>${escHtml(t("status_label"))}</th><th>Expires</th><th></th></tr></thead><tbody>${invs.map(inv => `<tr>
+          <td>${escHtml(inv.email)}</td><td>${escHtml(inv.role)}</td><td><span class="badge">${escHtml(inv.status)}</span></td><td>${escHtml((inv.expires_at || "").slice(0,10))}</td>
+          <td>${inv.status === "pending" ? `<button class="btn btn-danger" onclick="revokeInvitationFromUi(${inv.id})">${escHtml(t("team_revoke_btn"))}</button>` : ""}</td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("team_no_inv"))}</div>`}
+      </div>`;
   }
   else if (r === "/app/billing") {
     document.title = t("side_billing") + " — NEXORA OS";
     root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_billing")}</h1><span class="badge warn">Live Payments Disabled Pending Approval</span></div>
+      <div class="sec-head"><h1>${escHtml(t("side_billing"))}</h1><span class="badge warn">${escHtml(t("bill_live_badge"))}</span></div>
       <div class="grid-2" style="margin-bottom:16px">
         <div class="card">
-          <h3>Workspace Plan &amp; 30-Day Free Trial</h3>
+          <h3>${escHtml(t("bill_plan_title"))}</h3>
           <p style="font-size:14px;color:var(--muted);margin:8px 0 14px">Plan: <strong style="text-transform:capitalize">${escHtml(STATE.trial.plan_id)}</strong> • Status: <strong>${escHtml(STATE.trial.status)}</strong>${STATE.trial.end_at ? ` • Ends: ${escHtml(STATE.trial.end_at)}` : ""}</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${STATE.trial.can_start_trial ? `<button class="btn btn-primary" onclick="startTrialUi()">Start 30-Day Growth Trial (No Card)</button>` : ""}
-            <button class="btn" onclick="simulateSandboxCheckout()">Test Sandbox Checkout (Razorpay)</button>
-            <button class="btn btn-danger" onclick="askConfirm('Cancel Subscription?','Your subscription will not renew. All workspace data will remain safely preserved.',cancelSubUi)">Cancel Plan</button>
+            ${STATE.trial.can_start_trial ? `<button class="btn btn-primary" onclick="startTrialUi()">${escHtml(t("bill_start_trial"))}</button>` : ""}
+            <button class="btn" onclick="simulateSandboxCheckout()">${escHtml(t("bill_sandbox_btn"))}</button>
+            <button class="btn btn-danger" onclick="askConfirm('Cancel Subscription?','Your subscription will not renew. All workspace data will remain safely preserved.',cancelSubUi)">${escHtml(t("bill_cancel_btn"))}</button>
           </div>
         </div>
         <div class="card">
-          <h3>Billing History &amp; Receipts</h3>
-          ${STATE.invoices.length ? `<table><thead><tr><th>Ref</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead><tbody>${STATE.invoices.map(i => `<tr><td>${escHtml(i.provider_ref || i.ref)}</td><td>${escHtml(i.plan_id || i.plan)}</td><td>₹${escHtml(i.amount)}</td><td><span class="badge ok">${escHtml(i.status)} (${escHtml(i.mode)})</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No billing invoices recorded yet.</div>`}
+          <h3>${escHtml(t("bill_history"))}</h3>
+          ${STATE.invoices.length ? `<table><thead><tr><th>Ref</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead><tbody>${STATE.invoices.map(i => `<tr><td>${escHtml(i.provider_ref || i.ref)}</td><td>${escHtml(i.plan_id || i.plan)}</td><td>₹${escHtml(i.amount)}</td><td><span class="badge ok">${escHtml(i.status)} (${escHtml(i.mode)})</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("bill_no_inv"))}</div>`}
         </div>
+      </div>`;
+  }
+  else if (r === "/app/security") {
+    document.title = t("side_security") + " — NEXORA OS";
+    const p = STATE.authProviders || {};
+    const rows = [
+      ["email_password", "Email & Password", "Built-in (Active)"],
+      ["phone_otp", "Phone Number (SMS OTP)", "SMS_PROVIDER, SMS_API_KEY"],
+      ["google_oauth", "Google Sign-In", "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI"],
+      ["facebook_oauth", "Facebook Sign-In", "FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_REDIRECT_URI"]
+    ];
+    root.innerHTML = `
+      <div class="sec-head"><h1>${escHtml(t("sec_title"))}</h1><span class="badge ok">HttpOnly Cookie Sessions</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:15px;margin-bottom:6px">${escHtml(t("sec_providers"))}</h2>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">${escHtml(t("sec_env_note"))}</p>
+        <table><thead><tr><th>Provider</th><th>${escHtml(t("status_label"))}</th><th>Required Server Env Vars</th></tr></thead><tbody>${rows.map(([k, lbl, envVars]) => {
+          const avail = !!(p[k] && p[k].available);
+          return `<tr><td><strong>${escHtml(lbl)}</strong></td><td><span class="badge ${avail ? "ok" : "warn"}">${avail ? "Available" : "Unavailable"}</span></td><td><code>${escHtml(envVars)}</code></td></tr>`;
+        }).join("")}</tbody></table>
+      </div>
+      <div class="card">
+        <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("sec_methods"))}</h2>
+        ${STATE.authMethods.length ? `<table><thead><tr><th>Method</th><th>Identifier</th><th>Verified</th></tr></thead><tbody>${STATE.authMethods.map(m => `<tr><td>${escHtml(m.method_type)}</td><td>${escHtml(m.identifier_masked)}</td><td><span class="badge ok">${m.verified ? "Yes" : "No"}</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">Email &amp; Password is active for this account.</div>`}
       </div>`;
   }
   else if (r === "/app/settings") {
     document.title = t("side_settings") + " — NEXORA OS";
     root.innerHTML = `
-      <div class="sec-head"><h1>${t("side_settings")}</h1><span class="badge ok">Only non-sensitive preferences saved in localStorage</span></div>
+      <div class="sec-head"><h1>${escHtml(t("side_settings"))}</h1><span class="badge ok">${escHtml(t("set_pref_badge"))}</span></div>
       <div class="card" style="margin-bottom:16px">
-        <h2 style="font-size:16px;margin-bottom:12px">Select Accessible Theme (9 Named Themes)</h2>
+        <h2 style="font-size:16px;margin-bottom:12px">${escHtml(t("set_themes_title"))}</h2>
         <div class="theme-grid">${THEMES.map(th => `
           <button class="theme-card" aria-pressed="${STATE.theme === th.id}" onclick="setTheme('${th.id}')">
             <div class="swatch-row">${th.sw.map(c => `<span class="swatch" style="background:${c}"></span>`).join("")}</div>
-            <div>${th.name}</div>
+            <div>${escHtml(th.name)}</div>
           </button>`).join("")}
         </div>
       </div>`;
@@ -1235,8 +1749,8 @@ function renderAppModule() {
   else {
     document.title = "Workspace — NEXORA OS";
     root.innerHTML = `
-      <div class="sec-head"><h1>${escHtml(document.getElementById("appBreadcrumb").textContent)}</h1><button class="btn btn-primary" onclick="navigate('/app/dashboard')">Back to Dashboard</button></div>
-      <div class="card"><p style="font-size:14px;color:var(--muted)">This module is connected to the server-side PostgreSQL API with strict workspace isolation and audit logging. Use the top bar to switch workspaces or toggle English/Hindi.</p></div>`;
+      <div class="sec-head"><h1>${escHtml(document.getElementById("appBreadcrumb").textContent)}</h1><button class="btn btn-primary" onclick="navigate('/app/dashboard')">${escHtml(t("side_dashboard"))}</button></div>
+      <div class="card"><p style="font-size:14px;color:var(--muted)">Connected to the server-side API with workspace isolation and audit logging.</p></div>`;
   }
 }
 
@@ -1244,7 +1758,8 @@ async function startTrialUi() {
   const res = await apiFetch("/api/billing/trial/start", { method: "POST" });
   if (res.unauthorized || !STATE.authenticated) return;
   if (!res.ok) { toast(res.error || "Could not start trial."); return; }
-  toast("30-day Growth workspace trial started!");
+  applySubscriptionData(res.data);
+  toast("30-day Growth workspace trial started on server!");
   loadModuleData(STATE.route);
 }
 
@@ -1254,16 +1769,16 @@ async function simulateSandboxCheckout() {
     body: { plan_id: "growth", billing_cycle: "monthly", currency: "INR", provider: "razorpay", sandbox: true }
   });
   if (res.unauthorized || !STATE.authenticated) return;
-  if (!res.ok || !res.data) { toast(res.error || "Sandbox checkout failed."); return; }
-  toast("Sandbox order created (" + (res.data.order_id || "test") + "). Live entitlements update only after verified webhook.");
+  if (!res.ok || !res.data) { toast(res.error || "Sandbox checkout test failed."); return; }
+  toast("Sandbox test order created (" + (res.data.order_id || "test") + "). No real charge was made.");
   loadModuleData("/app/billing");
 }
 
 async function cancelSubUi() {
-  const res = await apiFetch("/api/billing/cancel", { method: "POST" });
+  const res = await apiFetch("/api/billing/cancel", { method: "POST", body: { reason: "User requested cancellation" } });
   if (res.unauthorized || !STATE.authenticated) return;
   if (!res.ok) { toast(res.error || "Could not schedule cancellation."); return; }
-  toast("Cancellation scheduled. Your workspace data remains intact.");
+  toast("Cancellation scheduled on server. Your workspace data remains intact.");
   loadModuleData("/app/billing");
 }
 
@@ -1286,7 +1801,6 @@ async function bootstrapApp() {
       }
     });
     if (initialPath.startsWith("/app")) {
-      // Never render private workspace data before /api/auth/me confirms the session
       const check = await validateServerSession();
       if (!check.ok) {
         STATE.authNotice = check.unauthorized

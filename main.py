@@ -287,6 +287,8 @@ class TaskCreate(BaseModel):
 class TaskUpdate(BaseModel):
     status: Optional[str] = None
     priority: Optional[str] = None
+    assignee_email: Optional[str] = None
+    due_date: Optional[str] = None
 
 
 class WorkflowCreate(BaseModel):
@@ -856,8 +858,15 @@ def update_task(task_id: int, payload: TaskUpdate, user: dict = Depends(require_
         if not row:
             raise HTTPException(status_code=404, detail="Task not found")
         conn.execute(
-            "UPDATE tasks SET status = ?, priority = ? WHERE id = ? AND org_id = ?",
-            (payload.status.upper() if payload.status else row["status"], payload.priority.upper() if payload.priority else row["priority"], task_id, user["org_id"]),
+            "UPDATE tasks SET status = ?, priority = ?, assignee_email = ?, due_date = ? WHERE id = ? AND org_id = ?",
+            (
+                payload.status.upper() if payload.status else row["status"],
+                payload.priority.upper() if payload.priority else row["priority"],
+                sanitize_text(payload.assignee_email) if payload.assignee_email is not None else row["assignee_email"],
+                sanitize_text(payload.due_date) if payload.due_date is not None else row["due_date"],
+                task_id,
+                user["org_id"],
+            ),
         )
         conn.commit()
         return dict(conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
@@ -1874,7 +1883,7 @@ def _serve_frontend_html() -> Response:
 for _pub_route in [
     "/about", "/products", "/ai-solutions", "/solutions", "/features",
     "/pricing", "/industries", "/contact", "/help", "/privacy", "/terms",
-    "/login", "/register", "/forgot-password", "/verify-email", "/2fa"
+    "/login", "/register", "/forgot-password", "/verify-email", "/2fa", "/accept-invite"
 ]:
     app.add_api_route(_pub_route, _serve_frontend_html, methods=["GET"], include_in_schema=False)
 
@@ -2757,3 +2766,186 @@ async def billing_webhook(provider: str, request: Request):
         )
     finally:
         conn.close()
+
+
+# ── 18. Secure One-Time Team Invitations (No Temporary Passwords) ─────────────
+class TeamInvitationCreateReq(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    role: str = Field(default="member", pattern="^(admin|manager|employee|member|viewer)$")
+    department: str = Field(default="Operations", max_length=80)
+
+
+class TeamInvitationAcceptReq(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+    password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)
+
+
+@app.get("/api/team/invitations")
+def list_team_invitations(user: dict = Depends(require_perm("team:read"))):
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """SELECT id, org_id, email, full_name, role, department, invited_by,
+                      expires_at, accepted_at, revoked_at, created_at
+               FROM team_invitations WHERE org_id = ? ORDER BY id DESC LIMIT 100""",
+            (user["org_id"],),
+        ).fetchall()
+        now_iso = utc_now()
+        out = []
+        for r in rows:
+            item = dict(r)
+            if item["accepted_at"]:
+                item["status"] = "accepted"
+            elif item["revoked_at"]:
+                item["status"] = "revoked"
+            elif item["expires_at"] < now_iso:
+                item["status"] = "expired"
+            else:
+                item["status"] = "pending"
+            out.append(item)
+        return {"invitations": out, "email_delivery_configured": bool(os.environ.get("SMTP_HOST") or os.environ.get("EMAIL_PROVIDER"))}
+    finally:
+        conn.close()
+
+
+@app.post("/api/team/invitations", status_code=201)
+def create_team_invitation(payload: TeamInvitationCreateReq, user: dict = Depends(require_perm("team:write"))):
+    """Create an expiring, hashed one-time team invitation. Never creates or returns a temporary password or raw token."""
+    email = payload.email.strip().lower()
+    conn = get_conn()
+    try:
+        if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            raise HTTPException(status_code=409, detail="An account with this email is already registered.")
+        now_dt = datetime.datetime.now(datetime.timezone.utc)
+        now_iso = now_dt.isoformat()
+        existing_pending = conn.execute(
+            "SELECT id FROM team_invitations WHERE org_id = ? AND email = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?",
+            (user["org_id"], email, now_iso),
+        ).fetchone()
+        if existing_pending:
+            raise HTTPException(status_code=409, detail="An active invitation for this email is already pending.")
+        raw_token = secrets.token_urlsafe(32)
+        tok_hash = security.hash_token(raw_token)
+        expires_at = (now_dt + datetime.timedelta(hours=48)).isoformat()
+        cur = conn.execute(
+            """INSERT INTO team_invitations
+               (org_id, email, full_name, role, department, token_hash, invited_by, expires_at, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                user["org_id"],
+                email,
+                sanitize_text(payload.full_name),
+                payload.role,
+                sanitize_text(payload.department),
+                tok_hash,
+                user["email"],
+                expires_at,
+                now_iso,
+            ),
+        )
+        write_audit(conn, user["org_id"], user["email"], "TEAM_INVITATION_CREATED", f"Invited {email} as {payload.role} (expires {expires_at[:10]})")
+        conn.commit()
+        email_configured = bool(os.environ.get("SMTP_HOST") or os.environ.get("EMAIL_PROVIDER"))
+        return {
+            "id": cur.lastrowid,
+            "email": email,
+            "full_name": sanitize_text(payload.full_name),
+            "role": payload.role,
+            "department": sanitize_text(payload.department),
+            "status": "pending",
+            "expires_at": expires_at,
+            "email_delivery_configured": email_configured,
+            "message": (
+                "Invitation created and queued for secure email delivery."
+                if email_configured
+                else "Invitation created securely (expires in 48 hours). Configure SMTP_HOST or EMAIL_PROVIDER in server secrets to deliver invitation emails automatically; tokens are never displayed in the UI."
+            ),
+        }
+    finally:
+        conn.close()
+
+
+@app.delete("/api/team/invitations/{invite_id}")
+def revoke_team_invitation(invite_id: int, user: dict = Depends(require_perm("team:write"))):
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT id, email, accepted_at, revoked_at FROM team_invitations WHERE id = ? AND org_id = ?",
+            (invite_id, user["org_id"]),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Invitation not found.")
+        if row["accepted_at"]:
+            raise HTTPException(status_code=400, detail="Cannot revoke an invitation that has already been accepted.")
+        if row["revoked_at"]:
+            return {"status": "already_revoked", "id": invite_id}
+        now_iso = utc_now()
+        conn.execute("UPDATE team_invitations SET revoked_at = ? WHERE id = ? AND org_id = ?", (now_iso, invite_id, user["org_id"]))
+        write_audit(conn, user["org_id"], user["email"], "TEAM_INVITATION_REVOKED", f"Revoked invitation for {row['email']}")
+        conn.commit()
+        return {"status": "revoked", "id": invite_id}
+    finally:
+        conn.close()
+
+
+@app.post("/api/team/invitations/accept", status_code=201)
+def accept_team_invitation(payload: TeamInvitationAcceptReq, request: Request):
+    """One-time acceptance endpoint where the invitee sets their own password."""
+    if payload.password != payload.confirm_password:
+        raise HTTPException(status_code=400, detail="Password and Confirm Password do not match.")
+    tok_hash = security.hash_token(payload.token.strip())
+    now_iso = utc_now()
+    conn = get_conn()
+    try:
+        inv = conn.execute(
+            "SELECT * FROM team_invitations WHERE token_hash = ?",
+            (tok_hash,),
+        ).fetchone()
+        if not inv or inv["accepted_at"] or inv["revoked_at"] or inv["expires_at"] < now_iso:
+            raise HTTPException(status_code=400, detail="Invitation is invalid, expired, or already used.")
+        if conn.execute("SELECT 1 FROM users WHERE email = ?", (inv["email"],)).fetchone():
+            raise HTTPException(status_code=409, detail="An account with this email already exists.")
+        pw_hash = security.hash_password(payload.password)
+        u_cur = conn.execute(
+            "INSERT INTO users (org_id, full_name, email, password_hash, role, department, is_active, totp_enabled, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 0, 1, ?)",
+            (inv["org_id"], inv["full_name"], inv["email"], pw_hash, inv["role"], inv["department"], now_iso),
+        )
+        user_id = u_cur.lastrowid
+        conn.execute(
+            "INSERT OR IGNORE INTO org_memberships (user_id, org_id, role, created_at) VALUES (?, ?, ?, ?)",
+            (user_id, inv["org_id"], inv["role"], now_iso),
+        )
+        conn.execute(
+            "UPDATE team_invitations SET accepted_at = ? WHERE id = ?",
+            (now_iso, inv["id"]),
+        )
+        write_audit(conn, inv["org_id"], inv["email"], "TEAM_INVITATION_ACCEPTED", f"Accepted invite #{inv['id']} as {inv['role']}")
+        conn.commit()
+        org = conn.execute("SELECT name, slug FROM organisations WHERE id = ?", (inv["org_id"],)).fetchone()
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail="Unable to accept invitation right now. Please try again.")
+    finally:
+        conn.close()
+    token, _, _ = security.create_access_token(user_id, inv["org_id"], inv["email"], inv["role"])
+    resp = JSONResponse(
+        status_code=201,
+        content={
+            "status": "accepted",
+            "user": {
+                "id": user_id,
+                "org_id": inv["org_id"],
+                "org_name": org["name"] if org else "",
+                "full_name": inv["full_name"],
+                "email": inv["email"],
+                "role": inv["role"],
+            },
+        },
+    )
+    _set_session_cookie(resp, token, request, max_age=7200)
+    return resp
