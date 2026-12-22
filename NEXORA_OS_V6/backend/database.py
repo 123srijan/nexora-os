@@ -444,23 +444,8 @@ def _ensure_v5_columns(conn) -> None:
 
 def run_migrations(conn) -> list[str]:
     conn.execute(
-        "CREATE TABLE IF NOT EXISTS schema_migrations (id INTEGER, version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
+        "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
     )
-    if get_db_engine() == "postgresql":
-        migration_cols = {
-            r["column_name"]
-            for r in conn.execute(
-                "SELECT column_name FROM information_schema.columns "
-                "WHERE table_schema = current_schema() AND table_name = ?",
-                ("schema_migrations",),
-            ).fetchall()
-        }
-    else:
-        migration_cols = {r["name"] for r in conn.execute("PRAGMA table_info(schema_migrations)").fetchall()}
-    if "id" not in migration_cols:
-        # PgConnWrapper appends RETURNING id to inserts for lastrowid compatibility.
-        # Older schema_migrations tables were created without this column.
-        conn.execute("ALTER TABLE schema_migrations ADD COLUMN id INTEGER")
     existing = {r["version"] for r in conn.execute("SELECT version FROM schema_migrations").fetchall()}
     applied_now: list[str] = []
     for sql_file in sorted(MIGRATIONS_DIR.glob("*.sql")):

@@ -1,3 +1,4 @@
+import hmac
 from typing import Any
 import datetime
 import json
@@ -6,6 +7,8 @@ import secrets
 from fastapi.responses import JSONResponse, Response
 import ai_agents
 import payments
+import auth_providers
+import billing
 import storage as storage_mod
 from fastapi import WebSocket, WebSocketDisconnect
 from pathlib import Path
@@ -147,10 +150,14 @@ def qualify_lead(name: str, message: str, est_value: float = 0.0) -> tuple[int, 
     return score, tier, draft
 
 
-def get_current_user(authorization: Optional[str] = Header(default=None)) -> dict:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Authentication required")
-    token = authorization.split(" ", 1)[1].strip()
+def get_current_user(request: Request, authorization: Optional[str] = Header(default=None)) -> dict:
+    token = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+    elif request.cookies.get("nexora_session"):
+        token = request.cookies.get("nexora_session", "").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication required. Please sign in.")
     payload = decode_access_token(token)
     if not payload:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
@@ -2276,5 +2283,414 @@ def universal_search(q: str = "", user: dict[str, Any] = Depends(get_current_use
             "tickets": [dict(r) for r in conn.execute("SELECT id, subject, status FROM support_tickets WHERE org_id=? AND subject LIKE ? LIMIT 10", (oid, term)).fetchall()],
             "articles": [dict(r) for r in conn.execute("SELECT id, title, category FROM knowledge_base_articles WHERE org_id=? AND title LIKE ? LIMIT 10", (oid, term)).fetchall()],
         }
+    finally:
+        conn.close()
+
+
+# =====================================================================
+# NEXORA OS v6.1 PRODUCTION HARDENING, MULTI-AUTH, TRIALS, BILLING & SEO
+# =====================================================================
+
+class PhoneOTPRequest(BaseModel):
+    phone: str = Field(min_length=7, max_length=24)
+
+
+class PhoneOTPVerify(BaseModel):
+    phone: str = Field(min_length=7, max_length=24)
+    code: str = Field(min_length=6, max_length=8)
+
+
+class RoleUpdateReq(BaseModel):
+    role: str = Field(pattern="^(admin|manager|employee|member|viewer)$")
+
+
+class CheckoutV61Req(BaseModel):
+    plan_id: str = Field(pattern="^(growth|scale)$")
+    billing_cycle: str = Field(default="monthly", pattern="^(monthly|yearly)$")
+    currency: str = Field(default="INR", pattern="^(INR|USD)$")
+    provider: str = Field(default="razorpay", pattern="^(razorpay|stripe)$")
+    sandbox: bool = Field(default=True)
+
+
+class CancelSubReq(BaseModel):
+    reason: str = Field(default="", max_length=400)
+
+
+OTP_LIMITER = security.SlidingWindowRateLimiter(max_requests=5, window_seconds=300)
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def serve_robots_txt():
+    txt = """User-agent: *
+Allow: /
+Allow: /features
+Allow: /pricing
+Allow: /help
+Allow: /contact
+Allow: /privacy
+Allow: /terms
+Disallow: /app/
+Disallow: /api/
+Disallow: /login
+Disallow: /register
+Sitemap: /sitemap.xml
+"""
+    return Response(content=txt, media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def serve_sitemap_xml():
+    base_url = os.environ.get("NEXORA_PUBLIC_URL", "https://nexora-os-qqx5.onrender.com").rstrip("/")
+    pages = ["", "/about", "/products", "/ai-solutions", "/solutions", "/features", "/pricing", "/industries", "/help", "/contact", "/privacy", "/terms"]
+    items = "".join(f"<url><loc>{base_url}{p}</loc></url>" for p in pages)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
+    return Response(content=xml, media_type="application/xml")
+
+
+@app.get("/api/v6/health")
+def sanitized_health_check():
+    """Monitoring-friendly health check without exposing secrets or internal file paths."""
+    return {
+        "status": "ok",
+        "version": "6.1.0",
+        "db_engine": database.get_db_engine(),
+        "migrations_count": len(database.get_applied_migrations()),
+        "live_payments_enabled": billing.is_live_payments_enabled(),
+    }
+
+
+@app.get("/api/auth/providers")
+def list_auth_providers():
+    return {"providers": auth_providers.get_auth_provider_availability()}
+
+
+@app.get("/api/auth/methods")
+def list_connected_auth_methods(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT id, method_type, identifier_masked, verified, created_at FROM user_auth_methods WHERE user_id = ? ORDER BY id",
+            (user["id"],),
+        ).fetchall()
+        methods = [dict(r) for r in rows]
+        if not any(m["method_type"] == "email_password" for m in methods):
+            methods.insert(0, {"id": 0, "method_type": "email_password", "identifier_masked": user["email"], "verified": True, "created_at": ""})
+        return {"methods": methods}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/auth/methods/{method_id}")
+def unlink_auth_method(method_id: int, user: dict[str, Any] = Depends(get_current_user)):
+    if method_id == 0:
+        raise HTTPException(status_code=400, detail="You cannot remove your primary email sign-in unless another verified sign-in method is connected.")
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT id FROM user_auth_methods WHERE user_id = ?", (user["id"],)).fetchall()
+        cur = conn.execute("DELETE FROM user_auth_methods WHERE id = ? AND user_id = ?", (method_id, user["id"]))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Sign-in method not found.")
+        conn.execute(
+            "INSERT INTO audit_logs (org_id, actor_email, action, detail, created_at) VALUES (?, ?, 'AUTH_METHOD_UNLINKED', ?, ?)",
+            (user["org_id"], user["email"], f"Unlinked auth method id={method_id}", database.utc_now()),
+        )
+        conn.commit()
+        return {"status": "unlinked"}
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/phone/request-otp")
+def request_phone_otp(payload: PhoneOTPRequest, request: Request):
+    avail = auth_providers.get_auth_provider_availability()["phone_otp"]["available"]
+    is_dev = os.environ.get("NEXORA_ENV", "development").lower() != "production"
+    if not avail and not is_dev:
+        raise HTTPException(status_code=503, detail="Phone sign-in is not configured yet. Configure SMS_PROVIDER and SMS_API_KEY in deployment secrets.")
+    try:
+        e164 = auth_providers.normalize_phone_e164(payload.phone)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    rate_key = f"otp:{request.client.host if request.client else 'local'}:{auth_providers.hash_identifier(e164, 'phone')}"
+    if not OTP_LIMITER.allow(rate_key):
+        raise HTTPException(status_code=429, detail="Too many code requests. Please wait 5 minutes before trying again.")
+
+    code = auth_providers.generate_numeric_otp(6)
+    p_hash = auth_providers.hash_identifier(e164, "phone")
+    c_hash = auth_providers.hash_identifier(code, "otp")
+    conn = database.get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO phone_otp_challenges (phone_hash, code_hash, expires_at, attempts, used, created_at) VALUES (?, ?, ?, 0, 0, ?)",
+            (p_hash, c_hash, auth_providers.otp_expiry_iso(5), database.utc_now()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    # Non-enumerating response: never reveals whether phone number has an account
+    return {
+        "status": "accepted",
+        "message": "If this phone number is eligible, a 6-digit verification code has been sent. It expires in 5 minutes.",
+        "dev_code_preview": code if (is_dev and not avail) else None,
+    }
+
+
+@app.post("/api/auth/phone/verify-otp")
+def verify_phone_otp(payload: PhoneOTPVerify, user: dict[str, Any] = Depends(get_current_user)):
+    """Verify a 6-digit SMS code and safely link the verified phone number to the signed-in account."""
+    try:
+        e164 = auth_providers.normalize_phone_e164(payload.phone)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    p_hash = auth_providers.hash_identifier(e164, "phone")
+    c_hash = auth_providers.hash_identifier(payload.code.strip(), "otp")
+    conn = database.get_conn()
+    try:
+        row = conn.execute(
+            "SELECT * FROM phone_otp_challenges WHERE phone_hash = ? AND used = 0 ORDER BY id DESC LIMIT 1",
+            (p_hash,),
+        ).fetchone()
+        if not row or auth_providers.is_expired(row["expires_at"]) or int(row["attempts"]) >= 5:
+            raise HTTPException(status_code=400, detail="Verification code is invalid or expired. Please request a new code.")
+        if not hmac.compare_digest(row["code_hash"], c_hash):
+            conn.execute("UPDATE phone_otp_challenges SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
+            conn.commit()
+            raise HTTPException(status_code=400, detail="Verification code is incorrect.")
+        conn.execute("UPDATE phone_otp_challenges SET used = 1 WHERE id = ?", (row["id"],))
+        conn.execute(
+            """INSERT OR IGNORE INTO user_auth_methods (user_id, method_type, identifier_masked, provider_subject_hash, verified, created_at)
+               VALUES (?, 'phone_otp', ?, ?, 1, ?)""",
+            (user["id"], auth_providers.mask_phone(e164), p_hash, database.utc_now()),
+        )
+        conn.execute(
+            "INSERT INTO audit_logs (org_id, actor_email, action, detail, created_at) VALUES (?, ?, 'PHONE_OTP_LINKED', ?, ?)",
+            (user["org_id"], user["email"], f"Linked verified phone {auth_providers.mask_phone(e164)}", database.utc_now()),
+        )
+        conn.commit()
+        return {"verified": True, "masked_phone": auth_providers.mask_phone(e164)}
+    finally:
+        conn.close()
+
+
+@app.get("/api/auth/oauth/{provider}/start")
+def oauth_start(provider: str):
+    if provider not in ("google", "facebook"):
+        raise HTTPException(status_code=404, detail="Unsupported OAuth provider.")
+    avail = auth_providers.get_auth_provider_availability()[f"{provider}_oauth"]
+    if not avail["available"]:
+        raise HTTPException(status_code=503, detail=f"{avail['label']} is not configured yet. {avail['setup_needed']}")
+    state = secrets.token_urlsafe(24)
+    conn = database.get_conn()
+    try:
+        conn.execute(
+            "INSERT INTO oauth_states (state_token, provider, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            (state, provider, auth_providers.otp_expiry_iso(10), database.utc_now()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"provider": provider, "state": state, "status": "state_issued"}
+
+
+@app.get("/api/ai/agents/search")
+def search_ai_agents(
+    q: str = "",
+    category: str = "",
+    status: str = "",
+    capability: str = "",
+    user: dict[str, Any] = Depends(get_current_user),
+):
+    term = q.strip().lower()
+    cat = category.strip().lower()
+    st = status.strip().lower()
+    cap = capability.strip().lower()
+    matched = []
+    for a in ai_agents.AGENTS_CATALOG.values():
+        allowed = security.has_permission(user["role"], a["required_permission"])
+        caps = a.get("capabilities", [])
+        if term:
+            hay = " ".join([a["name"], a["role"], a.get("category", ""), " ".join(caps)]).lower()
+            if term not in hay:
+                continue
+        if cat and a.get("category", "").lower() != cat:
+            continue
+        if st and a.get("status", "").lower() != st:
+            continue
+        if cap and cap not in [c.lower() for c in caps]:
+            continue
+        matched.append({**a, "accessible_for_user": allowed})
+    return {
+        "agents": matched,
+        "total": len(matched),
+        "filters_applied": {"q": q, "category": category, "status": status, "capability": capability},
+        "provider": ai_agents.get_ai_provider_status(),
+    }
+
+
+@app.patch("/api/team/{target_user_id}/role")
+def update_team_member_role(target_user_id: int, payload: RoleUpdateReq, user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "team:write"):
+        raise HTTPException(status_code=403, detail="Only workspace owners and admins can change member roles.")
+    if target_user_id == user["id"]:
+        raise HTTPException(status_code=400, detail="You cannot change your own role to prevent accidental workspace lockout.")
+    conn = database.get_conn()
+    try:
+        target = conn.execute("SELECT id, email, role FROM users WHERE id = ? AND org_id = ?", (target_user_id, user["org_id"])).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="Team member not found in your workspace.")
+        conn.execute("UPDATE users SET role = ? WHERE id = ? AND org_id = ?", (payload.role, target_user_id, user["org_id"]))
+        conn.execute("UPDATE org_memberships SET role = ? WHERE user_id = ? AND org_id = ?", (payload.role, target_user_id, user["org_id"]))
+        conn.execute(
+            "INSERT INTO audit_logs (org_id, actor_email, action, detail, created_at) VALUES (?, ?, 'ROLE_CHANGED', ?, ?)",
+            (user["org_id"], user["email"], f"Changed {target['email']} from {target['role']} to {payload.role}", database.utc_now()),
+        )
+        conn.commit()
+        return {"status": "updated", "user_id": target_user_id, "new_role": payload.role}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/documents/{doc_id}")
+def delete_document_safe(doc_id: int, user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "documents:write"):
+        raise HTTPException(status_code=403, detail="You do not have permission to delete documents.")
+    conn = database.get_conn()
+    try:
+        row = conn.execute("SELECT id, filename, stored_path FROM documents WHERE id = ? AND org_id = ?", (doc_id, user["org_id"])).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Document not found in your workspace.")
+        try:
+            p = Path(row["stored_path"])
+            if p.exists():
+                p.unlink()
+        except Exception:
+            pass
+        conn.execute("DELETE FROM documents WHERE id = ? AND org_id = ?", (doc_id, user["org_id"]))
+        conn.execute(
+            "INSERT INTO audit_logs (org_id, actor_email, action, detail, created_at) VALUES (?, ?, 'DOCUMENT_DELETED', ?, ?)",
+            (user["org_id"], user["email"], f"Deleted document {row['filename']} (id={doc_id})", database.utc_now()),
+        )
+        conn.commit()
+        return {"status": "deleted", "id": doc_id}
+    finally:
+        conn.close()
+
+
+# --- 30-Day Workspace Trials & Server-Verified Billing ---
+@app.get("/api/billing/plans")
+def get_billing_plans():
+    return billing.load_plans_config()
+
+
+@app.get("/api/billing/subscription")
+def get_current_subscription(user: dict[str, Any] = Depends(get_current_user)):
+    conn = database.get_conn()
+    try:
+        return billing.get_workspace_subscription_summary(conn, user["org_id"])
+    finally:
+        conn.close()
+
+
+@app.post("/api/billing/trial/start")
+def start_free_trial(user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "settings:write"):
+        raise HTTPException(status_code=403, detail="Only workspace owners or admins can start the workspace free trial.")
+    conn = database.get_conn()
+    try:
+        org = conn.execute("SELECT name FROM organisations WHERE id = ?", (user["org_id"],)).fetchone()
+        try:
+            return billing.start_workspace_trial(conn, user["org_id"], org["name"] if org else "Workspace", user["email"], user["email"])
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e))
+    finally:
+        conn.close()
+
+
+@app.post("/api/billing/checkout")
+def create_billing_checkout(payload: CheckoutV61Req, user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "settings:write"):
+        raise HTTPException(status_code=403, detail="Only workspace owners or admins can manage billing.")
+    conn = database.get_conn()
+    try:
+        return billing.create_server_checkout(
+            conn, user["org_id"], user["email"], payload.plan_id, payload.billing_cycle, payload.currency, payload.provider, payload.sandbox
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        conn.close()
+
+
+@app.post("/api/billing/cancel")
+def cancel_workspace_subscription(payload: CancelSubReq, user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "settings:write"):
+        raise HTTPException(status_code=403, detail="Only workspace owners or admins can cancel a subscription.")
+    conn = database.get_conn()
+    try:
+        billing.ensure_subscription_row(conn, user["org_id"])
+        conn.execute(
+            "UPDATE workspace_subscriptions SET cancel_at_period_end = 1, updated_at = ? WHERE org_id = ?",
+            (database.utc_now(), user["org_id"]),
+        )
+        conn.execute(
+            "INSERT INTO audit_logs (org_id, actor_email, action, detail, created_at) VALUES (?, ?, 'BILLING_CANCEL_SCHEDULED', ?, ?)",
+            (user["org_id"], user["email"], f"Cancel at period end requested. Reason: {security.sanitize_text(payload.reason)}", database.utc_now()),
+        )
+        conn.commit()
+        return {"status": "cancel_scheduled", "message": "Your subscription will not renew. Your workspace data will remain intact."}
+    finally:
+        conn.close()
+
+
+@app.get("/api/billing/invoices")
+def list_billing_invoices(user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "finance:read"):
+        raise HTTPException(status_code=403, detail="You do not have permission to view billing history.")
+    conn = database.get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM billing_invoices WHERE org_id = ? ORDER BY id DESC", (user["org_id"],)).fetchall()
+        return {"invoices": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.get("/api/billing/audit")
+def list_billing_audit(user: dict[str, Any] = Depends(get_current_user)):
+    if not security.has_permission(user["role"], "audit:read"):
+        raise HTTPException(status_code=403, detail="Admin audit permission required.")
+    conn = database.get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT id, actor_email, action, detail, created_at FROM audit_logs WHERE org_id = ? AND (action LIKE 'BILLING_%' OR action LIKE 'WEBHOOK_%' OR action = 'ROLE_CHANGED') ORDER BY id DESC LIMIT 50",
+            (user["org_id"],),
+        ).fetchall()
+        return {"events": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.post("/api/billing/webhook/{provider}")
+async def billing_webhook(provider: str, request: Request):
+    if provider not in ("razorpay", "stripe"):
+        raise HTTPException(status_code=404, detail="Unsupported payment provider.")
+    raw = await request.body()
+    sig = request.headers.get("x-razorpay-signature") or request.headers.get("x-stripe-signature") or ""
+    sandbox_hdr = request.headers.get("x-nexora-sandbox", "false").lower() == "true"
+    if not billing.verify_webhook_signature(provider, raw, sig, sandbox_mode=sandbox_hdr):
+        raise HTTPException(status_code=400, detail="Invalid webhook signature.")
+    data = json.loads(raw.decode("utf-8"))
+    conn = database.get_conn()
+    try:
+        return billing.process_verified_webhook(
+            conn,
+            provider=provider,
+            event_id=str(data.get("event_id", "")),
+            event_type=str(data.get("event_type", "")),
+            org_id=int(data.get("org_id", 0)),
+            plan_id=str(data.get("plan_id", "growth")),
+            billing_cycle=str(data.get("billing_cycle", "monthly")),
+            amount=float(data.get("amount", 0)),
+            currency=str(data.get("currency", "INR")),
+            mode="sandbox" if sandbox_hdr else "live",
+        )
     finally:
         conn.close()

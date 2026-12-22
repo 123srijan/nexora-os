@@ -9,6 +9,9 @@ from typing import Any
 AGENTS_CATALOG: dict[str, dict[str, Any]] = {
     "sales": {
         "id": "sales",
+        "category": "Revenue",
+        "status": "active_db_grounded",
+        "capabilities": ["lead_scoring", "pipeline_summary", "proposal_drafting", "task_creation"],
         "name": "Sales Agent",
         "role": "Lead qualification, pipeline health, proposal drafting & follow-ups",
         "required_permission": "leads:read",
@@ -17,6 +20,9 @@ AGENTS_CATALOG: dict[str, dict[str, Any]] = {
     },
     "marketing": {
         "id": "marketing",
+        "category": "Growth",
+        "status": "active_db_grounded",
+        "capabilities": ["campaign_analysis", "lead_attribution", "copy_drafting"],
         "name": "Marketing Agent",
         "role": "Campaign performance, lead-source attribution & copy drafting",
         "required_permission": "marketing:read",
@@ -25,6 +31,9 @@ AGENTS_CATALOG: dict[str, dict[str, Any]] = {
     },
     "finance": {
         "id": "finance",
+        "category": "Finance",
+        "status": "active_db_grounded",
+        "capabilities": ["pnl_analysis", "overdue_invoices", "mrr_tracking"],
         "name": "Finance Assistant",
         "role": "Revenue, expenses, P&L, cash flow, overdue invoices & MRR analysis",
         "required_permission": "finance:read",
@@ -33,6 +42,9 @@ AGENTS_CATALOG: dict[str, dict[str, Any]] = {
     },
     "analyst": {
         "id": "analyst",
+        "category": "Analytics",
+        "status": "active_db_grounded",
+        "capabilities": ["executive_summary", "kpi_synthesis", "conversion_metrics"],
         "name": "Business Analyst",
         "role": "Cross-module KPI synthesis, executive briefings & trend summaries",
         "required_permission": "analytics:read",
@@ -41,6 +53,9 @@ AGENTS_CATALOG: dict[str, dict[str, Any]] = {
     },
     "support": {
         "id": "support",
+        "category": "Support",
+        "status": "active_db_grounded",
+        "capabilities": ["ticket_triage", "reply_drafting", "sla_tracking"],
         "name": "Customer Support Agent",
         "role": "Ticket triage, SLA prioritization & customer reply drafting",
         "required_permission": "support:read",
@@ -49,6 +64,9 @@ AGENTS_CATALOG: dict[str, dict[str, Any]] = {
     },
     "project": {
         "id": "project",
+        "category": "Operations",
+        "status": "active_db_grounded",
+        "capabilities": ["project_tracking", "task_creation", "deadline_monitoring"],
         "name": "Project Management Assistant",
         "role": "Project progress tracking, overdue tasks & automated task creation",
         "required_permission": "projects:read",

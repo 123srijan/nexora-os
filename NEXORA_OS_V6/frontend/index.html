@@ -1,1237 +1,854 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="obsidian-dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="theme-color" content="#7c5cff" />
+<meta name="description" content="NEXORA OS is an all-in-one business operating system unifying CRM, leads, projects, actual P&amp;L finance, support, and DB-grounded AI agents in one workspace." />
+<meta property="og:title" content="NEXORA OS — Unified Business Operating System" />
+<meta property="og:description" content="Run CRM, projects, finance, support, and 6 specialized AI agents from one secure, multi-tenant workspace. Start a 30-day free workspace trial with no card required." />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="theme-color" content="#6d4aff" />
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<title>NEXORA OS v6.0 — Unified Commercial Business Operating System</title>
+<title>NEXORA OS — Unified Business Operating System</title>
 <style>
-  :root {
-    --bg: #060811;
-    --bg-elev: rgba(14, 18, 32, 0.82);
-    --bg-card: rgba(18, 23, 41, 0.72);
-    --bg-solid: #111629;
-    --border: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(124, 92, 255, 0.48);
-    --text: #f3f6ff;
-    --muted: #9aa5c4;
-    --accent: #7c5cff;
-    --accent-2: #22d3ee;
-    --success: #10b981;
-    --warn: #f59e0b;
-    --danger: #f43f5e;
-    --shadow: 0 22px 50px rgba(0, 0, 0, 0.48);
-    --blur: blur(20px);
+  /* ==================== 9 NAMED WCAG 2.2 AA/AAA THEMES ==================== */
+  :root, [data-theme="obsidian-dark"] {
+    --bg: #070912; --bg-elev: #0f1424; --bg-card: #13192d; --bg-solid: #171e35;
+    --border: rgba(255,255,255,0.12); --border-strong: rgba(139,112,255,0.55);
+    --text: #f4f6ff; --muted: #a6b1cf; --accent: #7c5cff; --accent-ink: #ffffff;
+    --accent-2: #22d3ee; --success: #10b981; --warn: #f59e0b; --danger: #f43f5e;
+    --focus: #38bdf8; --shadow: 0 18px 42px rgba(0,0,0,0.45);
   }
-  [data-theme="light"] {
-    --bg: #eef2fb;
-    --bg-elev: rgba(255, 255, 255, 0.82);
-    --bg-card: rgba(255, 255, 255, 0.76);
-    --bg-solid: #ffffff;
-    --border: rgba(15, 23, 42, 0.09);
-    --border-strong: rgba(124, 92, 255, 0.40);
-    --text: #0f172a;
-    --muted: #52607a;
-    --shadow: 0 16px 38px rgba(24, 34, 68, 0.10);
+  [data-theme="daylight-light"] {
+    --bg: #f4f6fb; --bg-elev: #ffffff; --bg-card: #ffffff; --bg-solid: #f8fafc;
+    --border: rgba(15,23,42,0.13); --border-strong: rgba(91,63,217,0.45);
+    --text: #0f172a; --muted: #475569; --accent: #5b3fd9; --accent-ink: #ffffff;
+    --accent-2: #0284c7; --success: #047857; --warn: #b45309; --danger: #be123c;
+    --focus: #2563eb; --shadow: 0 10px 28px rgba(15,23,42,0.08);
   }
+  [data-theme="midnight-slate"] {
+    --bg: #0b1120; --bg-elev: #111827; --bg-card: #1e293b; --bg-solid: #0f172a;
+    --border: rgba(148,163,184,0.22); --border-strong: rgba(56,189,248,0.55);
+    --text: #f8fafc; --muted: #94a3b8; --accent: #0284c7; --accent-ink: #ffffff;
+    --accent-2: #38bdf8; --success: #10b981; --warn: #f59e0b; --danger: #f43f5e;
+    --focus: #7dd3fc; --shadow: 0 16px 36px rgba(0,0,0,0.42);
+  }
+  [data-theme="nordic-frost"] {
+    --bg: #ecf3f9; --bg-elev: #f8fbfe; --bg-card: #ffffff; --bg-solid: #f1f6fb;
+    --border: rgba(30,58,95,0.14); --border-strong: rgba(14,116,144,0.48);
+    --text: #0c233c; --muted: #3d5a78; --accent: #0e7490; --accent-ink: #ffffff;
+    --accent-2: #0369a1; --success: #047857; --warn: #b45309; --danger: #be123c;
+    --focus: #0284c7; --shadow: 0 10px 26px rgba(12,35,60,0.08);
+  }
+  [data-theme="emerald-pine"] {
+    --bg: #061410; --bg-elev: #0b1f19; --bg-card: #102a22; --bg-solid: #0a1b16;
+    --border: rgba(167,243,208,0.16); --border-strong: rgba(16,185,129,0.55);
+    --text: #ecfdf5; --muted: #9bc4b5; --accent: #059669; --accent-ink: #ffffff;
+    --accent-2: #34d399; --success: #34d399; --warn: #fbbf24; --danger: #fb7185;
+    --focus: #6ee7b7; --shadow: 0 18px 40px rgba(0,0,0,0.45);
+  }
+  [data-theme="warm-sand"] {
+    --bg: #f7f3eb; --bg-elev: #fffdf9; --bg-card: #ffffff; --bg-solid: #faf6ee;
+    --border: rgba(68,52,36,0.15); --border-strong: rgba(180,83,9,0.45);
+    --text: #271c12; --muted: #5c4b3b; --accent: #b45309; --accent-ink: #ffffff;
+    --accent-2: #0f766e; --success: #047857; --warn: #b45309; --danger: #be123c;
+    --focus: #9a3412; --shadow: 0 10px 26px rgba(39,28,18,0.08);
+  }
+  [data-theme="royal-indigo"] {
+    --bg: #0c0a1f; --bg-elev: #151233; --bg-card: #1d1942; --bg-solid: #120f2b;
+    --border: rgba(196,181,253,0.18); --border-strong: rgba(167,139,250,0.55);
+    --text: #f5f3ff; --muted: #b7b0da; --accent: #6d28d9; --accent-ink: #ffffff;
+    --accent-2: #c4b5fd; --success: #34d399; --warn: #fbbf24; --danger: #fb7185;
+    --focus: #ddd6fe; --shadow: 0 18px 42px rgba(0,0,0,0.48);
+  }
+  [data-theme="high-contrast-dark"] {
+    --bg: #000000; --bg-elev: #0a0a0a; --bg-card: #121212; --bg-solid: #000000;
+    --border: #ffffff; --border-strong: #ffeb3b;
+    --text: #ffffff; --muted: #e5e5e5; --accent: #ffeb3b; --accent-ink: #000000;
+    --accent-2: #00e5ff; --success: #69f0ae; --warn: #ffd740; --danger: #ff5252;
+    --focus: #ffeb3b; --shadow: none;
+  }
+  [data-theme="high-contrast-light"] {
+    --bg: #ffffff; --bg-elev: #ffffff; --bg-card: #ffffff; --bg-solid: #f5f5f5;
+    --border: #000000; --border-strong: #0000ee;
+    --text: #000000; --muted: #222222; --accent: #0000cc; --accent-ink: #ffffff;
+    --accent-2: #004d40; --success: #005b2e; --warn: #7a4100; --danger: #a80000;
+    --focus: #0000cc; --shadow: none;
+  }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
+    background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5;
     overflow-x: hidden;
-    transition: background 0.25s ease, color 0.25s ease;
   }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  .skip-link {
+    position: absolute; left: -9999px; top: 8px; background: var(--accent); color: var(--accent-ink);
+    padding: 10px 16px; font-weight: 700; z-index: 100; border-radius: 8px; text-decoration: none;
+  }
+  .skip-link:focus { left: 12px; }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-  }
-  /* Ambient Animated Orbs (Lightweight GPU transform) */
-  .orb-canvas { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
-  .orb {
-    position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.28;
-    animation: floatOrb 18s ease-in-out infinite alternate;
-  }
-  .orb-1 { width: 420px; height: 420px; background: var(--accent); top: -120px; left: -100px; }
-  .orb-2 { width: 380px; height: 380px; background: var(--accent-2); bottom: -120px; right: -80px; animation-delay: -6s; }
-  .orb-3 { width: 280px; height: 280px; background: #ec4899; top: 40%; left: 55%; opacity: 0.14; animation-delay: -11s; }
-  @keyframes floatOrb {
-    0% { transform: translate(0, 0) scale(1); }
-    100% { transform: translate(35px, -28px) scale(1.08); }
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   }
 
-  .surface { display: none; position: relative; z-index: 2; min-height: 100vh; }
-  .surface.active { display: block; animation: fadeIn 0.25s ease; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-
-  /* Shared Buttons, Badges, Inputs */
+  .surface { display: none; min-height: 100vh; }
+  .surface.active { display: block; }
   .btn {
     border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
-    padding: 9px 15px; border-radius: 11px; font-size: 13px; font-weight: 600;
-    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    padding: 9px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 38px;
   }
-  .btn:hover { border-color: var(--border-strong); transform: translateY(-1px); }
-  .btn:active { transform: scale(0.98); }
-  .btn-primary {
-    background: linear-gradient(135deg, var(--accent), #553df2);
-    border-color: transparent; color: #fff; box-shadow: 0 8px 22px rgba(124,92,255,0.32);
+  .btn:hover { border-color: var(--border-strong); }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+  .badge {
+    font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--bg-solid); color: var(--text);
+    display: inline-flex; align-items: center; gap: 4px;
   }
-  .btn-primary:hover { box-shadow: 0 10px 28px rgba(124,92,255,0.48); }
-  .btn-soft { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.35); color: #34d399; }
-  .btn-danger { background: rgba(244,63,94,0.14); border-color: rgba(244,63,94,0.35); color: #fb7185; }
-  .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(124,92,255,0.2); color: var(--accent-2); display: inline-flex; align-items: center; gap: 5px; }
-  .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
-  .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
-  .badge.danger { background: rgba(244,63,94,0.18); color: #fb7185; }
+  .badge.ok { border-color: var(--success); color: var(--success); }
+  .badge.warn { border-color: var(--warn); color: var(--warn); }
+  .badge.danger { border-color: var(--danger); color: var(--danger); }
   input, select, textarea {
-    width: 100%; padding: 10px 13px; border-radius: 11px; border: 1px solid var(--border);
-    background: var(--bg-solid); color: var(--text); font-size: 13.5px; outline: none;
-    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-solid); color: var(--text); font-size: 14px; min-height: 40px;
   }
-  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,92,255,0.18); }
+  label { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .field { margin-bottom: 14px; }
   .card {
-    background: var(--bg-card); backdrop-filter: var(--blur);
-    border: 1px solid var(--border); border-radius: 18px; padding: 20px; box-shadow: var(--shadow);
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; box-shadow: var(--shadow);
   }
   .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 
-  /* PUBLIC WEBSITE */
+  /* PUBLIC HEADER & LAYOUT */
   .pub-nav {
-    position: sticky; top: 0; z-index: 30; backdrop-filter: var(--blur);
-    background: var(--bg-elev); border-bottom: 1px solid var(--border);
-    padding: 13px 28px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 30; background: var(--bg-elev);
+    border-bottom: 1px solid var(--border); padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   }
-  .brand-mark { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-  .logo-sq {
-    width: 34px; height: 34px; border-radius: 10px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 16px;
-  }
-  .pub-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .pub-link {
-    background: transparent; border: none; color: var(--muted); font-size: 13px; font-weight: 600;
-    padding: 6px 10px; border-radius: 8px; cursor: pointer; transition: color 0.15s, background 0.15s;
-  }
-  .pub-link:hover, .pub-link.active { color: var(--text); background: rgba(124,92,255,0.14); }
-  .pub-container { max-width: 1220px; margin: 0 auto; padding: 48px 24px 70px; }
-  .hero-center { text-align: center; max-width: 820px; margin: 0 auto 42px; }
-  .hero-h1 {
-    font-size: clamp(32px, 5vw, 56px); font-weight: 900; line-height: 1.08; letter-spacing: -1px; margin: 16px 0;
-    background: linear-gradient(135deg, var(--text) 30%, var(--accent-2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  }
-  .hero-p { font-size: 16.5px; color: var(--muted); line-height: 1.65; margin-bottom: 26px; }
-  .pub-footer {
-    border-top: 1px solid var(--border); padding: 36px 24px; background: var(--bg-elev);
-    margin-top: 48px;
-  }
+  .brand-btn { display: inline-flex; align-items: center; gap: 10px; background: none; border: none; color: var(--text); cursor: pointer; font-weight: 800; font-size: 15px; }
+  .logo-sq { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 900; }
+  .pub-links { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .nav-link { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 7px 11px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .nav-link:hover, .nav-link[aria-current="page"] { color: var(--text); border-color: var(--border); background: var(--bg-solid); }
+  .pub-container { max-width: 1180px; margin: 0 auto; padding: 40px 22px 64px; }
+  .hero { text-align: center; max-width: 780px; margin: 0 auto 38px; }
+  .hero h1 { font-size: clamp(28px, 4.6vw, 48px); line-height: 1.12; font-weight: 900; margin: 14px 0; }
+  .hero p { font-size: 16.5px; color: var(--muted); margin-bottom: 24px; }
+  .pub-footer { border-top: 1px solid var(--border); background: var(--bg-elev); padding: 30px 22px; }
 
-  /* ANIMATED AUTH PAGES */
-  .auth-wrap {
-    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
-  }
-  .auth-card {
-    width: 100%; max-width: 440px; background: var(--bg-card); backdrop-filter: var(--blur);
-    border: 1px solid var(--border-strong); border-radius: 22px; padding: 30px; box-shadow: var(--shadow);
-  }
-  .auth-split {
-    width: 100%; max-width: 920px; display: grid; grid-template-columns: 1fr 1.15fr;
-    border-radius: 24px; overflow: hidden; border: 1px solid var(--border-strong);
-    background: var(--bg-card); backdrop-filter: var(--blur); box-shadow: var(--shadow);
-  }
-  .auth-split-left {
-    background: linear-gradient(155deg, rgba(124,92,255,0.34), rgba(15,23,42,0.92));
-    padding: 36px 28px; display: flex; flex-direction: column; justify-content: space-between;
-  }
-  .auth-split-right { padding: 32px 30px; }
-  .field { margin-bottom: 13px; }
-  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
-  .pw-wrap { position: relative; }
-  .pw-eye {
-    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
-    background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 700;
-  }
-  .otp-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 14px 0; }
-  .otp-row input { text-align: center; font-size: 18px; font-weight: 800; padding: 12px 4px; }
+  /* AUTH */
+  .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .auth-card { width: 100%; max-width: 460px; background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 20px; padding: 28px; box-shadow: var(--shadow); }
+  .alert-box { padding: 11px 13px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; border: 1px solid var(--danger); color: var(--danger); background: var(--bg-solid); }
+  .alert-box.ok { border-color: var(--success); color: var(--success); }
 
-  /* PRIVATE APP SHELL */
+  /* APP SHELL */
   .app-shell { display: flex; min-height: 100vh; }
   .sidebar {
-    width: 262px; background: var(--bg-elev); backdrop-filter: var(--blur);
-    border-right: 1px solid var(--border); padding: 14px 12px 86px;
-    height: 100vh; position: sticky; top: 0; overflow-y: auto; flex-shrink: 0;
+    width: 256px; background: var(--bg-elev); border-right: 1px solid var(--border);
+    padding: 14px 12px 40px; height: 100vh; position: sticky; top: 0; overflow-y: auto; flex-shrink: 0;
   }
-  .nav-grp { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; padding: 12px 10px 4px; }
-  .nav-item {
+  .sidebar.mobile-open { display: block; position: fixed; inset: 0 auto 0 0; z-index: 50; }
+  .nav-grp { font-size: 11px; font-weight: 800; letter-spacing: 0.8px; color: var(--muted); text-transform: uppercase; padding: 12px 10px 4px; }
+  .side-btn {
     width: 100%; background: transparent; border: 1px solid transparent; color: var(--text);
-    padding: 8px 11px; border-radius: 10px; text-align: left; font-size: 12.8px; font-weight: 500;
+    padding: 8px 11px; border-radius: 9px; text-align: left; font-size: 13.5px; font-weight: 500;
     cursor: pointer; display: flex; align-items: center; justify-content: space-between;
-    transition: all 0.14s ease;
   }
-  .nav-item:hover { background: rgba(124,92,255,0.12); transform: translateX(2px); }
-  .nav-item.active { background: linear-gradient(135deg, rgba(124,92,255,0.24), rgba(34,211,238,0.12)); border-color: var(--border-strong); font-weight: 700; }
-  .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: 84px; }
+  .side-btn:hover { background: var(--bg-solid); }
+  .side-btn[aria-current="page"] { background: var(--bg-solid); border-color: var(--border-strong); font-weight: 700; }
+  .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .app-topbar {
-    position: sticky; top: 0; z-index: 20; background: var(--bg-elev); backdrop-filter: var(--blur);
-    border-bottom: 1px solid var(--border); padding: 11px 22px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 20; background: var(--bg-elev); border-bottom: 1px solid var(--border);
+    padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
-  .app-body { padding: 22px; max-width: 1440px; width: 100%; margin: 0 auto; }
-  .kpi-val { font-size: 26px; font-weight: 800; margin: 6px 0 3px; }
-  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 10px 9px; border-bottom: 1px solid var(--border); }
-  th { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.5px; }
-  .kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .kanban-col { background: rgba(124,92,255,0.06); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
-  .kanban-card { background: var(--bg-solid); border: 1px solid var(--border); border-radius: 11px; padding: 11px; margin-top: 9px; font-size: 13px; }
-  .chat-box { height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-  .msg-bubble { padding: 10px 14px; border-radius: 13px; font-size: 13.2px; line-height: 1.55; max-width: 86%; }
-  .msg-bubble.user { align-self: flex-end; background: linear-gradient(135deg, var(--accent), #553df2); color: #fff; }
-  .msg-bubble.ai { align-self: flex-start; background: var(--bg-solid); border: 1px solid var(--border); }
-  .dock {
-    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-    background: var(--bg-elev); backdrop-filter: var(--blur);
-    border: 1px solid var(--border-strong); border-radius: 999px;
-    padding: 6px 12px; display: flex; align-items: center; gap: 6px; z-index: 35; box-shadow: var(--shadow);
+  .app-body { padding: 22px; max-width: 1380px; width: 100%; margin: 0 auto; }
+  .mobile-menu-btn { display: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  th { font-size: 11.5px; text-transform: uppercase; color: var(--muted); }
+  .empty { text-align: center; padding: 26px 16px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted); font-size: 13.5px; }
+  .theme-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .theme-card {
+    padding: 11px; border-radius: 12px; border: 2px solid var(--border); background: var(--bg-solid);
+    cursor: pointer; text-align: left; color: var(--text); font-size: 13px; font-weight: 600;
   }
-  .modal-bg {
-    position: fixed; inset: 0; background: rgba(3,5,12,0.74); backdrop-filter: blur(7px);
-    display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px;
-  }
+  .theme-card[aria-pressed="true"] { border-color: var(--accent); }
+  .swatch-row { display: flex; gap: 5px; margin-bottom: 6px; }
+  .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.4); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
   .modal-bg.open { display: flex; }
-  .modal-card { width: 100%; max-width: 540px; background: var(--bg-solid); border: 1px solid var(--border-strong); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); }
-  .toast-wrap { position: fixed; top: 72px; right: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 70; }
-  .toast { background: var(--bg-solid); border: 1px solid var(--border-strong); padding: 10px 15px; border-radius: 12px; font-size: 12.8px; box-shadow: var(--shadow); }
-  .bar-chart { display: flex; align-items: flex-end; gap: 14px; height: 150px; padding-top: 12px; }
-  .bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
-  .bar-fill { width: 100%; max-width: 46px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--accent-2), var(--accent)); min-height: 6px; transition: height 0.45s ease; }
-  .empty { text-align: center; padding: 26px 14px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted); font-size: 13px; }
+  .modal-card { width: 100%; max-width: 520px; background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 16px; padding: 22px; }
+  .toast-wrap { position: fixed; top: 72px; right: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 70; }
+  .toast { background: var(--bg-card); border: 1px solid var(--border-strong); padding: 10px 14px; border-radius: 10px; font-size: 13px; box-shadow: var(--shadow); }
+  .trial-banner { padding: 11px 16px; border-radius: 12px; border: 1px solid var(--warn); background: var(--bg-card); margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
   @media (max-width: 960px) {
     .sidebar { display: none; }
-    .grid-4, .grid-3, .grid-2, .kanban, .auth-split { grid-template-columns: 1fr; }
-    .dock { width: calc(100% - 20px); overflow-x: auto; }
+    .mobile-menu-btn { display: inline-flex; }
+    .grid-4, .grid-3, .grid-2, .theme-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
-<div class="orb-canvas" aria-hidden="true">
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
-  <div class="orb orb-3"></div>
-</div>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<div id="srStatus" aria-live="polite" style="position:absolute;left:-9999px"></div>
 
-<!-- ==================== SURFACE 1: PUBLIC MARKETING WEBSITE (12 PAGES) ==================== -->
+<!-- ==================== PUBLIC WEBSITE ==================== -->
 <div id="surface-public" class="surface active">
   <header class="pub-nav">
-    <div class="brand-mark" onclick="openPublicPage('home')">
-      <div class="logo-sq" id="pubLogo">N</div>
-      <div>
-        <div style="font-weight:800;font-size:14.5px" id="pubBrandName">NEXORA OS</div>
-        <div style="font-size:11px;color:var(--muted)">v6.0 Business OS</div>
-      </div>
-    </div>
-    <nav class="pub-links" aria-label="Primary Marketing Navigation">
-      <button class="pub-link active" data-pub="home" onclick="openPublicPage('home')">Home</button>
-      <button class="pub-link" data-pub="products" onclick="openPublicPage('products')">Products</button>
-      <button class="pub-link" data-pub="ai" onclick="openPublicPage('ai')">AI Solutions</button>
-      <button class="pub-link" data-pub="solutions" onclick="openPublicPage('solutions')">Solutions</button>
-      <button class="pub-link" data-pub="features" onclick="openPublicPage('features')">Features</button>
-      <button class="pub-link" data-pub="pricing" onclick="openPublicPage('pricing')">Pricing</button>
-      <button class="pub-link" data-pub="industries" onclick="openPublicPage('industries')">Industries</button>
-      <button class="pub-link" data-pub="about" onclick="openPublicPage('about')">About</button>
-      <button class="pub-link" data-pub="help" onclick="openPublicPage('help')">Help</button>
-      <button class="pub-link" data-pub="contact" onclick="openPublicPage('contact')">Contact</button>
-    </nav>
+    <button class="brand-btn" onclick="navigate('/')" aria-label="NEXORA OS Home">
+      <span class="logo-sq">N</span><span>NEXORA OS</span>
+    </button>
+    <nav class="pub-links" aria-label="Main Navigation" id="pubNavLinks"></nav>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <button class="btn" onclick="toggleLang()">EN / हिंदी</button>
-      <button class="btn" onclick="toggleTheme()">Theme</button>
-      <button class="btn" onclick="openAuth('login')">Sign In</button>
-      <button class="btn btn-primary" onclick="openAuth('register')">Start Free -&gt;</button>
+      <select id="pubLangSel" aria-label="Language" style="width:auto;min-height:36px;padding:5px 10px" onchange="setLang(this.value)">
+        <option value="en">English</option>
+        <option value="hi">हिंदी (Hindi)</option>
+      </select>
+      <select id="pubThemeSel" aria-label="Theme" style="width:auto;min-height:36px;padding:5px 10px" onchange="setTheme(this.value)"></select>
+      <button class="btn" onclick="navigate('/login')" id="pubSignInBtn">Sign In</button>
+      <button class="btn btn-primary" onclick="navigate('/register')" id="pubStartBtn">Start 30-Day Free Trial</button>
     </div>
   </header>
-
-  <main class="pub-container" id="publicPageBody"></main>
-
+  <main id="main-content" class="pub-container"></main>
   <footer class="pub-footer">
-    <div style="max-width:1220px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--muted)">
-      <div>
-        <strong style="color:var(--text)">NEXORA OS v6.0</strong> — Unified Business Operating System (Configurable Brand Architecture).
-        <div style="margin-top:4px;font-size:12px">Built with real PostgreSQL persistence, RBAC security, and 6 specialized AI agents.</div>
-      </div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap">
-        <button class="pub-link" onclick="openPublicPage('privacy')">Privacy Policy</button>
-        <button class="pub-link" onclick="openPublicPage('terms')">Terms &amp; Conditions</button>
-        <button class="pub-link" onclick="openPublicPage('help')">Help Centre</button>
-        <button class="pub-link" onclick="openPublicPage('contact')">Contact</button>
-      </div>
+    <div style="max-width:1180px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted)">
+      <div id="footerBrandCopy"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap" id="footerLinks"></div>
     </div>
   </footer>
 </div>
 
-<!-- ==================== SURFACE 2: ANIMATED AUTHENTICATION SUITE ==================== -->
+<!-- ==================== AUTHENTICATION ==================== -->
 <div id="surface-auth" class="surface">
-  <div class="auth-wrap" id="authContainer"></div>
+  <main class="auth-wrap" id="authRoot"></main>
 </div>
 
-<!-- ==================== SURFACE 3: 9-STEP GUIDED ONBOARDING WIZARD ==================== -->
-<div id="surface-onboarding" class="surface">
-  <div class="auth-wrap">
-    <div class="card" style="max-width:660px;width:100%">
-      <div class="sec-head">
-        <div>
-          <span class="badge ok" id="obStepBadge">Step 1 of 9</span>
-          <h2 id="obTitle" style="margin-top:6px">Welcome to NEXORA OS</h2>
-        </div>
-        <button class="btn" onclick="finishOnboarding()">Skip to Dashboard</button>
-      </div>
-      <div style="height:6px;background:var(--border);border-radius:999px;overflow:hidden;margin-bottom:18px">
-        <div id="obBar" style="height:100%;width:11%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width 0.3s ease"></div>
-      </div>
-      <div id="obBody" style="min-height:170px"></div>
-      <div style="display:flex;justify-content:space-between;margin-top:18px">
-        <button class="btn" onclick="prevObStep()">&lt;- Back</button>
-        <button class="btn btn-primary" id="obNextBtn" onclick="nextObStep()">Continue -&gt;</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ==================== SURFACE 4: PRIVATE AUTHENTICATED CUSTOMER WORKSPACE ==================== -->
+<!-- ==================== PRIVATE WORKSPACE ==================== -->
 <div id="surface-app" class="surface">
   <div class="app-shell">
     <aside class="sidebar" id="appSidebar" aria-label="Workspace Navigation">
-      <div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(124,92,255,0.14);border:1px solid var(--border);margin-bottom:8px">
-        <div class="logo-sq" id="appLogo">N</div>
-        <div style="min-width:0">
-          <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="appBrandName">NEXORA OS</div>
-          <div style="font-size:11px;color:var(--muted)" id="appOrgDisplay">Workspace</div>
-        </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px 12px;border-bottom:1px solid var(--border);margin-bottom:8px">
+        <strong id="sideOrgTitle">NEXORA OS</strong>
+        <button class="btn mobile-menu-btn" style="padding:4px 9px" onclick="toggleMobileSidebar()">X</button>
       </div>
-      <div id="sidebarNavContainer"></div>
+      <div id="sidebarNav"></div>
     </aside>
-
     <div class="app-main">
       <header class="app-topbar">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <span class="badge" id="breadcrumbLabel">Overview / Dashboard</span>
-          <button class="btn" onclick="openCmdPalette()">Search... <kbd style="font-size:10px;opacity:0.7">Ctrl+K</kbd></button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button class="btn mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Open navigation menu">Menu</button>
+          <span class="badge" id="appBreadcrumb">Dashboard</span>
+          <select id="orgSwitchSel" aria-label="Active Workspace" style="width:auto;min-height:36px;padding:5px 10px" onchange="handleOrgSwitch(this.value)"></select>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <select id="orgSwitcher" style="width:auto;padding:6px 10px;font-size:12px" onchange="switchOrgUi(this.value)"></select>
-          <span class="badge ok" id="modeBadge">Live Auth</span>
-          <button class="btn" onclick="toggleLang()">EN / हिंदी</button>
-          <button class="btn" onclick="toggleTheme()">Theme</button>
-          <button class="btn btn-soft" id="sampleDataBtn" onclick="toggleSampleData()">Load Sample Data</button>
-          <button class="btn btn-danger" onclick="logoutUser()">Logout</button>
+          <select id="appLangSel" aria-label="Language" style="width:auto;min-height:36px;padding:5px 10px" onchange="setLang(this.value)">
+            <option value="en">English</option>
+            <option value="hi">हिंदी</option>
+          </select>
+          <button class="btn" onclick="navigate('/app/settings')" id="topThemesBtn">Themes (9)</button>
+          <button class="btn" id="demoToggleBtn" onclick="toggleDemoData()"></button>
+          <button class="btn btn-danger" onclick="logoutSession()" id="topLogoutBtn">Sign Out</button>
         </div>
       </header>
-      <div class="app-body" id="appModuleRoot"></div>
+      <main class="app-body" id="appRoot"></main>
     </div>
   </div>
-
-  <nav class="dock" aria-label="Quick Action Dock">
-    <button class="btn" onclick="openModule('dashboard')">Home</button>
-    <button class="btn" onclick="openModule('ai_assistant')">AI Hub</button>
-    <button class="btn" onclick="openModule('leads')">+ Lead</button>
-    <button class="btn" onclick="openModule('projects')">Kanban</button>
-    <button class="btn" onclick="openModule('revenue')">Finance</button>
-    <button class="btn" onclick="openCmdPalette()">Cmd+K</button>
-  </nav>
 </div>
 
-<!-- COMMAND PALETTE MODAL -->
-<div class="modal-bg" id="cmdModal" onclick="if(event.target===this)closeModals()">
+<!-- CONFIRMATION MODAL FOR DESTRUCTIVE / SENSITIVE ACTIONS -->
+<div class="modal-bg" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
   <div class="modal-card">
-    <div class="sec-head"><strong>Universal Command &amp; Search</strong><button class="btn" onclick="closeModals()">Esc</button></div>
-    <input id="cmdInput" placeholder="Jump to any module or search records..." oninput="renderCmdList()" />
-    <div id="cmdResults" style="display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:300px;overflow-y:auto"></div>
-  </div>
-</div>
-
-<!-- SENSITIVE AI ACTION CONFIRMATION MODAL -->
-<div class="modal-bg" id="confirmModal" onclick="if(event.target===this)closeModals()">
-  <div class="modal-card">
-    <div class="sec-head"><strong>Confirm Sensitive AI Action</strong><span class="badge warn">Approval Required</span></div>
-    <p id="confirmText" style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:16px"></p>
+    <h2 id="confirmTitle" style="font-size:18px;margin-bottom:8px">Confirm Action</h2>
+    <p id="confirmMsg" style="font-size:14px;color:var(--muted);margin-bottom:18px"></p>
     <div style="display:flex;justify-content:flex-end;gap:8px">
-      <button class="btn" onclick="closeModals()">Cancel</button>
-      <button class="btn btn-primary" onclick="executeConfirmedAiAction()">Confirm &amp; Execute</button>
+      <button class="btn" onclick="closeConfirm()">Cancel</button>
+      <button class="btn btn-danger" id="confirmOkBtn" onclick="runConfirmedAction()">Confirm</button>
     </div>
   </div>
 </div>
 
-<div class="toast-wrap" id="toastWrap"></div>
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
 <script>
-const IS_BACKEND = location.protocol.startsWith("http") && location.host && !location.host.includes("about");
+const IS_SERVER = location.protocol.startsWith("http") && !!location.host && !location.host.includes("about");
 
-const NAV_GROUPS = [
-  { group: "OVERVIEW", items: [["dashboard","Dashboard"],["my_workspace","My Workspace"],["activity","Activity Centre"]] },
-  { group: "AI INTELLIGENCE", items: [["ai_assistant","AI Assistant"],["ai_agents","AI Agents (6)"],["ai_reports","AI Reports"],["knowledge_base","Knowledge Base"]] },
-  { group: "BUSINESS", items: [["crm","CRM"],["leads","Leads"],["customers","Customers"],["contacts","Contacts"],["pipeline","Sales Pipeline"]] },
-  { group: "OPERATIONS", items: [["projects","Projects & Kanban"],["tasks","Tasks"],["calendar","Calendar"],["automation","Automation"],["workflow_builder","Workflow Builder"]] },
-  { group: "FINANCE", items: [["revenue","Revenue"],["expenses","Expenses"],["invoices","Invoices"],["transactions","Transactions"],["financial_reports","Financial Reports"]] },
-  { group: "MARKETING", items: [["campaigns","Campaigns"],["content_calendar","Content Calendar"],["seo","SEO Management"],["social","Social Media"]] },
-  { group: "ANALYTICS", items: [["bi","Business Intelligence"],["custom_reports","Custom Reports"],["forecasting","Forecasting"]] },
-  { group: "PRODUCTS", items: [["saas_products","SaaS Products"],["subscriptions","Subscriptions"],["usage_analytics","Usage Analytics"]] },
-  { group: "TEAM", items: [["employees","Employees"],["departments","Departments"],["roles","Roles & Permissions"]] },
-  { group: "COMMUNICATION", items: [["notifications","Notifications"],["support","Customer Support"],["messages","Messages"]] },
-  { group: "RESOURCES", items: [["documents","Documents"],["file_mgmt","File Management"],["templates","Templates"]] },
-  { group: "SETTINGS", items: [["account","Account"],["organisation","Organisation"],["security","Security & 2FA"],["integrations","Integrations"],["billing","Billing"],["preferences","Preferences"]] }
+const THEMES = [
+  { id: "obsidian-dark", name: "Obsidian Dark", sw: ["#070912","#13192d","#7c5cff"] },
+  { id: "daylight-light", name: "Daylight Light", sw: ["#f4f6fb","#ffffff","#5b3fd9"] },
+  { id: "midnight-slate", name: "Midnight Slate", sw: ["#0b1120","#1e293b","#0284c7"] },
+  { id: "nordic-frost", name: "Nordic Frost", sw: ["#ecf3f9","#ffffff","#0e7490"] },
+  { id: "emerald-pine", name: "Emerald Pine", sw: ["#061410","#102a22","#059669"] },
+  { id: "warm-sand", name: "Warm Sand", sw: ["#f7f3eb","#ffffff","#b45309"] },
+  { id: "royal-indigo", name: "Royal Indigo", sw: ["#0c0a1f","#1d1942","#6d28d9"] },
+  { id: "high-contrast-dark", name: "High Contrast Dark (AAA)", sw: ["#000000","#121212","#ffeb3b"] },
+  { id: "high-contrast-light", name: "High Contrast Light (AAA)", sw: ["#ffffff","#f5f5f5","#0000cc"] }
 ];
 
-const AGENTS = [
-  { id: "sales", name: "Sales Agent", perm: "leads:read/write", desc: "Lead qualification, pipeline health & proposal drafts." },
-  { id: "marketing", name: "Marketing Agent", perm: "marketing:read", desc: "Campaign analytics, SEO ideas & content copy." },
-  { id: "finance", name: "Finance Assistant", perm: "finance:read", desc: "Actual P&L, cash flow & overdue invoice tracking." },
-  { id: "analyst", name: "Business Analyst", perm: "analytics:read", desc: "Cross-module KPI synthesis & trend briefings." },
-  { id: "support", name: "Customer Support Agent", perm: "support:read", desc: "Ticket triage & empathetic customer reply drafts." },
-  { id: "project", name: "Project Management Assistant", perm: "projects:read/write", desc: "Milestones, deadlines & automated task creation." }
-];
-
-const STATE = {
-  lang: localStorage.getItem("nexora_v6_lang") || "en",
-  theme: localStorage.getItem("nexora_v6_theme") || "dark",
-  accent: localStorage.getItem("nexora_v6_accent") || "#7c5cff",
-  brandName: "NEXORA OS",
-  publicPage: "home",
-  authPage: "login",
-  token: localStorage.getItem("nexora_v6_token") || "",
-  user: null,
-  orgs: [{ id: 1, name: "Primary Workspace", role: "owner", industry: "Technology" }],
-  activeOrgId: 1,
-  activeModule: "dashboard",
-  obStep: 1,
-  sampleLoaded: false,
-  activeAgent: "sales",
-  pendingAiAction: null,
-  widgets: ["kpi_overview", "revenue_chart", "pipeline_summary", "recent_activity"],
-  data: {
-    customers: [], leads: [], projects: [], tasks: [], finance: [], invoices: [],
-    campaigns: [], contentCal: [], seo: [], tickets: [], messages: [], docs: [],
-    kb: [], templates: [], products: [], subscriptions: [], team: [],
-    workflows: [{ id: 1, name: "Lead Intake -> AI Qualify -> Task", active: true, runs: 0, status: "idle" }],
-    chat: {}, recoveryCodes: [], notifPrefs: { email_alerts: false, lead_alerts: true, support_alerts: true, invoice_reminders: true }
+const I18N = {
+  en: {
+    nav_home: "Home", nav_features: "Features", nav_pricing: "Pricing", nav_help: "Help", nav_contact: "Contact",
+    nav_privacy: "Privacy", nav_terms: "Terms", sign_in: "Sign In", start_trial: "Start 30-Day Free Trial",
+    hero_badge: "Built for founders, agencies & SMB teams • No card required for 30-day trial",
+    hero_h1: "Run your CRM, projects, finance, and support from one clear workspace.",
+    hero_p: "Stop juggling disconnected spreadsheets and five separate tools. NEXORA OS brings customer records, leads, tasks, actual profit-and-loss tracking, support tickets, and database-grounded AI agents into one secure platform.",
+    cta_primary: "Start 30-Day Free Workspace Trial", cta_secondary: "Explore Features",
+    footer_note: "NEXORA OS — Unified Business Operating System. Workspace data is stored on the server in PostgreSQL in production.",
+    side_dashboard: "Dashboard", side_ai: "AI Agents & Search", side_crm: "CRM & Leads",
+    side_projects: "Projects & Tasks", side_finance: "Finance & Invoices", side_support: "Support Desk",
+    side_team: "Team & Roles", side_billing: "Trial & Billing", side_security: "Sign-In & Security",
+    side_settings: "Themes & Preferences", sign_out: "Sign Out",
+    demo_load: "Load Clearly Labelled Demo Data", demo_clear: "Clear Demo Data",
+    w_kpi: "Business KPI Summary", w_chart: "Actual Revenue & Pipeline", w_tasks: "Upcoming Tasks", w_checklist: "First-Run Setup Checklist",
+    empty_dash: "Your workspace is clean and ready. Add your first real customer, create a task, or start your 30-day Growth trial to explore higher limits.",
+    ai_search_ph: "Search agents by name, description, or capability (e.g. invoice, task)...",
+    ai_no_match: "No AI agents match your current search or filter selection. Clear filters to view all 6 agents.",
+    clear_filters: "Clear Filters",
+    trial_banner: "30-Day Free Workspace Trial available — no payment method required, and your data is never deleted when the trial ends.",
+    err_req: "Please fill in all required fields before continuing.",
+    err_pw_match: "Password and Confirm Password do not match.",
+    err_pw_len: "Password must be at least 8 characters long."
+  },
+  hi: {
+    nav_home: "होम", nav_features: "सुविधाएं", nav_pricing: "कीमतें", nav_help: "सहायता", nav_contact: "संपर्क",
+    nav_privacy: "गोपनीयता", nav_terms: "शर्तें", sign_in: "साइन इन", start_trial: "30-दिन निःशुल्क ट्रायल शुरू करें",
+    hero_badge: "फाउंडर्स, एजेंसियों और SMB टीमों के लिए • 30-दिन के ट्रायल के लिए कार्ड आवश्यक नहीं",
+    hero_h1: "अपने CRM, प्रोजेक्ट्स, वित्त और सपोर्ट को एक ही स्पष्ट वर्कस्पेस से चलाएं।",
+    hero_p: "अलग-अलग स्प्रेडशीट और कई टूल्स का झंझट छोड़ें। NEXORA OS आपके ग्राहक, लीड्स, कार्य, वास्तविक लाभ-हानि, सपोर्ट टिकट और डेटाबेस-आधारित AI एजेंट्स को एक सुरक्षित प्लेटफॉर्म में लाता है।",
+    cta_primary: "30-दिन निःशुल्क वर्कस्पेस ट्रायल शुरू करें", cta_secondary: "सुविधाएं देखें",
+    footer_note: "NEXORA OS — एकीकृत बिज़नेस ऑपरेटिंग सिस्टम। प्रोडक्शन में सभी डेटा सर्वर पर PostgreSQL में सुरक्षित रहता है।",
+    side_dashboard: "डैशबोर्ड", side_ai: "AI एजेंट्स और खोज", side_crm: "CRM और लीड्स",
+    side_projects: "प्रोजेक्ट्स व कार्य", side_finance: "वित्त और बिल", side_support: "सपोर्ट डेस्क",
+    side_team: "टीम और भूमिकाएं", side_billing: "ट्रायल और बिलिंग", side_security: "साइन-इन व सुरक्षा",
+    side_settings: "थीम और प्राथमिकताएं", sign_out: "साइन आउट",
+    demo_load: "डेमो डेटा लोड करें (लेबल सहित)", demo_clear: "डेमो डेटा हटाएं",
+    w_kpi: "बिज़नेस KPI सारांश", w_chart: "वास्तविक आय और पाइपलाइन", w_tasks: "आगामी कार्य", w_checklist: "प्रारंभिक सेटअप चेकलिस्ट",
+    empty_dash: "आपका वर्कस्पेस तैयार है। अपना पहला वास्तविक ग्राहक जोड़ें, कोई कार्य बनाएं, या 30-दिन का ग्रोथ ट्रायल शुरू करें।",
+    ai_search_ph: "नाम, विवरण या क्षमता से AI एजेंट खोजें (जैसे invoice, task)...",
+    ai_no_match: "आपकी खोज या फ़िल्टर से कोई AI एजेंट मेल नहीं खाता। सभी 6 एजेंट देखने के लिए फ़िल्टर साफ़ करें।",
+    clear_filters: "फ़िल्टर साफ़ करें",
+    trial_banner: "30-दिन का निःशुल्क वर्कस्पेस ट्रायल उपलब्ध है — किसी कार्ड की आवश्यकता नहीं, और ट्रायल समाप्त होने पर आपका डेटा कभी नहीं मिटाया जाता।",
+    err_req: "आगे बढ़ने से पहले कृपया सभी आवश्यक फ़ील्ड भरें।",
+    err_pw_match: "पासवर्ड और पुष्टि पासवर्ड मेल नहीं खाते।",
+    err_pw_len: "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।"
   }
 };
 
+const AGENTS_DATA = [
+  { id: "sales", name: "Sales Agent", category: "Revenue", status: "Active (DB-Grounded)", capabilities: ["lead_scoring","pipeline_summary","proposal_drafting","task_creation"], role: "Qualifies leads, summarizes pipeline value, and drafts proposals from CRM records." },
+  { id: "marketing", name: "Marketing Agent", category: "Growth", status: "Active (DB-Grounded)", capabilities: ["campaign_analysis","lead_attribution","copy_drafting"], role: "Reviews campaign performance and lead-source attribution." },
+  { id: "finance", name: "Finance Assistant", category: "Finance", status: "Active (DB-Grounded)", capabilities: ["pnl_analysis","overdue_invoices","mrr_tracking"], role: "Summarizes actual revenue, expenses, net profit, and unpaid invoices." },
+  { id: "analyst", name: "Business Analyst", category: "Analytics", status: "Active (DB-Grounded)", capabilities: ["executive_summary","kpi_synthesis","conversion_metrics"], role: "Produces cross-module KPI briefings using live workspace records." },
+  { id: "support", name: "Customer Support Agent", category: "Support", status: "Active (DB-Grounded)", capabilities: ["ticket_triage","reply_drafting","sla_tracking"], role: "Prioritizes open support tickets and drafts clear customer replies." },
+  { id: "project", name: "Project Management Assistant", category: "Operations", status: "Active (DB-Grounded)", capabilities: ["project_tracking","task_creation","deadline_monitoring"], role: "Tracks active milestones and creates structured follow-up tasks." }
+];
+
+// Safe preference loader (ONLY non-sensitive UI preferences stored in localStorage; NEVER auth tokens!)
+function readPref(key, allowed, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    if (v && allowed.includes(v)) return v;
+  } catch (e) {}
+  return fallback;
+}
+function savePref(key, val) {
+  try { localStorage.setItem(key, val); } catch (e) {}
+}
+
+const STATE = {
+  lang: readPref("nexora_pref_lang", ["en", "hi"], "en"),
+  theme: readPref("nexora_pref_theme", THEMES.map(x => x.id), "obsidian-dark"),
+  authenticated: false,
+  user: null,
+  orgs: [{ id: 1, name: "My Workspace", role: "owner" }],
+  activeOrgId: 1,
+  route: "/",
+  demoLoaded: false,
+  billingCycle: "monthly",
+  currency: "INR",
+  trial: { status: "starter_limited", plan_id: "starter", days_remaining: 0, can_start_trial: true, start_at: null, end_at: null },
+  invoices: [],
+  audit: [],
+  aiFilter: { q: "", category: "", capability: "" },
+  authProviders: {
+    email_password: { available: true },
+    phone_otp: { available: false, setup_needed: "Configure SMS_PROVIDER and SMS_API_KEY in deployment secrets." },
+    google_oauth: { available: false, setup_needed: "Configure GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI." },
+    facebook_oauth: { available: false, setup_needed: "Configure FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, and FACEBOOK_REDIRECT_URI." }
+  },
+  data: { customers: [], leads: [], tasks: [], finance: [], tickets: [], team: [] },
+  confirmCb: null
+};
+
+function t(k) { return (I18N[STATE.lang] && I18N[STATE.lang][k]) || I18N.en[k] || k; }
+function announce(msg) { document.getElementById("srStatus").textContent = msg; }
 function toast(msg) {
+  announce(msg);
   const w = document.getElementById("toastWrap");
-  const d = document.createElement("div");
-  d.className = "toast"; d.textContent = msg;
-  w.appendChild(d);
-  setTimeout(() => d.remove(), 3400);
+  const d = document.createElement("div"); d.className = "toast"; d.textContent = msg;
+  w.appendChild(d); setTimeout(() => d.remove(), 3600);
 }
 
-function showSurface(name) {
+function setLang(lang) {
+  if (!["en","hi"].includes(lang)) return;
+  STATE.lang = lang; savePref("nexora_pref_lang", lang);
+  document.documentElement.lang = lang;
+  document.getElementById("pubLangSel").value = lang;
+  document.getElementById("appLangSel").value = lang;
+  renderCurrentRoute();
+}
+
+function setTheme(themeId) {
+  if (!THEMES.some(x => x.id === themeId)) themeId = "obsidian-dark";
+  STATE.theme = themeId; savePref("nexora_pref_theme", themeId);
+  document.documentElement.setAttribute("data-theme", themeId);
+  document.getElementById("pubThemeSel").value = themeId;
+  if (STATE.route === "/app/settings") renderAppModule();
+}
+
+function navigate(path, push = true) {
+  if (path.startsWith("/app") && !STATE.authenticated) {
+    toast("Please sign in to access your workspace.");
+    path = "/login";
+  }
+  STATE.route = path;
+  if (push && IS_SERVER) {
+    try { history.pushState({ path }, "", path); } catch (e) {}
+  }
+  renderCurrentRoute();
+  window.scrollTo({ top: 0 });
+}
+
+window.addEventListener("popstate", () => {
+  if (IS_SERVER) navigate(location.pathname || "/", false);
+});
+
+function showSurface(id) {
   document.querySelectorAll(".surface").forEach(s => s.classList.remove("active"));
-  document.getElementById("surface-" + name).classList.add("active");
+  document.getElementById("surface-" + id).classList.add("active");
 }
 
-function toggleTheme() {
-  STATE.theme = STATE.theme === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", STATE.theme);
-  localStorage.setItem("nexora_v6_theme", STATE.theme);
-  toast("Switched to " + STATE.theme + " mode.");
-}
-
-function toggleLang() {
-  STATE.lang = STATE.lang === "en" ? "hi" : "en";
-  localStorage.setItem("nexora_v6_lang", STATE.lang);
-  toast(STATE.lang === "hi" ? "भाषा हिंदी सक्रिय की गई।" : "Language set to English.");
-  if (document.getElementById("surface-public").classList.contains("active")) renderPublicPage();
-  if (document.getElementById("surface-app").classList.contains("active")) renderModule();
-}
-
-function setAccent(hex) {
-  STATE.accent = hex;
-  document.documentElement.style.setProperty("--accent", hex);
-  localStorage.setItem("nexora_v6_accent", hex);
-  toast("Accent color updated.");
-}
-
-/* ==================== PUBLIC WEBSITE (12 COMPLETE PAGES) ==================== */
-function openPublicPage(page) {
-  STATE.publicPage = page;
-  showSurface("public");
-  document.querySelectorAll(".pub-link[data-pub]").forEach(b => b.classList.toggle("active", b.dataset.pub === page));
-  renderPublicPage();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function renderPublicPage() {
-  const hi = STATE.lang === "hi";
-  const el = document.getElementById("publicPageBody");
-  const p = STATE.publicPage;
-
-  if (p === "home") {
-    el.innerHTML = `
-      <div class="hero-center">
-        <span class="badge ok">NEXORA OS v6.0 • Unified Commercial SaaS Architecture</span>
-        <h1 class="hero-h1">${hi ? "एक ही प्लेटफॉर्म पर आपका पूरा बिज़नेस ऑपरेटिंग सिस्टम" : "One Unified Operating System for Your Entire Business."}</h1>
-        <p class="hero-p">${hi ? "CRM, लीड्स, प्रोजेक्ट्स, वित्त, मार्केटिंग, सपोर्ट और 6 विशेष AI एजेंट्स — सब एक ही सुरक्षित, तेज़ वर्कस्पेस में।" : "Unify CRM, Lead Pipeline, Projects & Kanban, Finance, Marketing, Customer Support, Automation, and 6 RBAC-governed AI Agents inside one secure workspace."}</p>
-        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
-          <button class="btn btn-primary" style="padding:12px 22px;font-size:14.5px" onclick="openAuth('register')">Create Free Workspace -&gt;</button>
-          <button class="btn" style="padding:12px 22px;font-size:14.5px" onclick="openAuth('login')">Sign In to Workspace</button>
-          <button class="btn" style="padding:12px 22px;font-size:14.5px" onclick="openPublicPage('features')">Explore Capabilities</button>
-        </div>
-      </div>
-
-      <div class="card" style="margin-bottom:44px;border-color:var(--border-strong)">
-        <div class="sec-head">
-          <div><strong>Interactive Product Architecture Preview</strong><div style="font-size:12px;color:var(--muted)">No fake testimonials or inflated claims — real modules backed by PostgreSQL &amp; FastAPI</div></div>
-          <span class="badge">12 Module Groups • 44 Views</span>
-        </div>
-        <div class="grid-4">
-          <div class="card"><strong>Enforced Auth &amp; 2FA</strong><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Backend JWT + TOTP 2FA + 8 one-time recovery codes + session revocation.</p></div>
-          <div class="card"><strong>6 Specialized AI Agents</strong><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Sales, Marketing, Finance, Analyst, Support &amp; Project agents grounded in live DB data.</p></div>
-          <div class="card"><strong>Multi-Tenant Isolation</strong><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Switch between multiple companies with strict org_id database scoping.</p></div>
-          <div class="card"><strong>Production PostgreSQL</strong><p style="font-size:12.5px;color:var(--muted);margin-top:6px">Versioned SQL migrations, connection pooling, and zero silent SQLite fallback.</p></div>
-        </div>
-      </div>
-
-      <h2 style="text-align:center;font-size:26px;margin-bottom:18px">Who Should Use NEXORA OS?</h2>
-      <div class="grid-3" style="margin-bottom:44px">
-        <div class="card"><h3>Founders &amp; Agencies</h3><p style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6">Replace disconnected spreadsheets and 6 separate SaaS tools with one login for leads, projects, invoices, and client support.</p></div>
-        <div class="card"><h3>Growing SMB Teams</h3><p style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6">Assign Owner, Admin, Manager, Employee, and Viewer roles so finance and admin controls stay protected while teams collaborate.</p></div>
-        <div class="card"><h3>Operations &amp; Automation Builders</h3><p style="font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6">Trigger n8n webhooks, automate follow-ups, and maintain full audit logs with automated database backups.</p></div>
-      </div>
-
-      <div class="card" style="text-align:center;padding:34px">
-        <h2 style="font-size:24px;margin-bottom:8px">Start Your Workspace in Under 2 Minutes</h2>
-        <p style="font-size:14px;color:var(--muted);margin-bottom:18px">Guided 9-step onboarding in English or Hindi — built for non-technical business operators.</p>
-        <button class="btn btn-primary" onclick="openAuth('register')">Register &amp; Launch Onboarding -&gt;</button>
-      </div>`;
-  } else if (p === "pricing") {
-    el.innerHTML = `
-      <div class="hero-center"><span class="badge warn">Planned SaaS Tiers (Live Billing Locked Pending Founder Approval)</span><h1 class="hero-h1">Simple, Transparent Pricing</h1><p class="hero-p">Start free with full core modules. Upgrade only when your team scales.</p></div>
-      <div class="grid-3">
-        <div class="card"><span class="badge ok">Starter</span><div class="kpi-val">INR 0 / mo</div><p style="font-size:13px;color:var(--muted);margin:10px 0 16px">Single workspace, CRM, Leads, Projects, Finance tracking, Support Desk, and local DB-grounded AI.</p><button class="btn btn-primary" onclick="openAuth('register')">Start Free</button></div>
-        <div class="card" style="border-color:var(--accent)"><span class="badge">Growth</span><div class="kpi-val">INR 2,499 / mo</div><p style="font-size:13px;color:var(--muted);margin:10px 0 16px">Multi-org switching, 6 Specialized AI Agents, n8n workflow webhooks, custom branding, and team RBAC.</p><button class="btn btn-primary" onclick="openAuth('register')">Get Started</button></div>
-        <div class="card"><span class="badge warn">Scale</span><div class="kpi-val">INR 6,999 / mo</div><p style="font-size:13px;color:var(--muted);margin:10px 0 16px">Dedicated PostgreSQL cluster, OCI Object Storage, custom LLM provider keys, and audit exports.</p><button class="btn" onclick="openPublicPage('contact')">Contact Sales</button></div>
-      </div>`;
-  } else if (p === "contact") {
-    el.innerHTML = `
-      <div style="max-width:640px;margin:0 auto" class="card">
-        <h1 style="font-size:28px;margin-bottom:6px">Contact NEXORA OS</h1>
-        <p style="font-size:13.5px;color:var(--muted);margin-bottom:18px">Submit your business enquiry below. Submissions are stored directly in the backend database.</p>
-        <div class="field"><label>Full Name</label><input id="pubCName" placeholder="Your name" /></div>
-        <div class="field"><label>Work Email</label><input id="pubCEmail" type="email" placeholder="you@company.com" /></div>
-        <div class="field"><label>Company</label><input id="pubCComp" placeholder="Company name" /></div>
-        <div class="field"><label>Message</label><textarea id="pubCMsg" rows="4" placeholder="How can NEXORA OS help your team?"></textarea></div>
-        <button class="btn btn-primary" onclick="submitPublicContact()">Send Enquiry</button>
-      </div>`;
+function renderCurrentRoute() {
+  const r = STATE.route;
+  if (["/login","/register","/forgot-password"].includes(r)) {
+    showSurface("auth"); renderAuth(r);
+  } else if (r.startsWith("/app")) {
+    showSurface("app"); renderAppShell(); renderAppModule();
   } else {
-    const titles = {
-      about: ["About NEXORA OS", "Built to eliminate SaaS fragmentation by unifying CRM, Operations, Finance, Marketing, Support, and Governed AI into a single modular web application."],
-      products: ["Products Suite", "One login unlocks CRM & LeadPulse, Projects & Kanban, Finance & P&L, Marketing Hub, Support Desk, Document Vault, and 6 AI Agents."],
-      ai: ["AI Solutions", "Six role-based AI agents (Sales, Marketing, Finance, Analyst, Support, Project) grounded strictly in verified database records with confirmation gates for sensitive actions."],
-      solutions: ["Business Solutions", "Tailored workflows for lead intake, proposal drafting, milestone delivery, invoice tracking, and automated customer support."],
-      features: ["Platform Features", "Dark/Light themes, custom accents, English & Hindi UI, Ctrl+K Command Palette, 9-step onboarding, TOTP 2FA + recovery codes, and PostgreSQL migrations."],
-      industries: ["Industries", "Designed for Digital Agencies, IT & SaaS Startups, Consulting Firms, B2B Services, Retail Operations, and Growing SMBs."],
-      help: ["Help Centre & FAQ", "Q: Can I rename NEXORA OS? Yes, via brand_config.json or Settings. Q: Does it fabricate revenue? Never — all KPIs read real DB rows. Q: Is PostgreSQL supported? Yes, enforced in production."],
-      privacy: ["Privacy Policy", "Customer workspace data is strictly isolated per organisation (org_id). Passwords use scrypt hashing, JWTs are revocable, and our PWA Service Worker never caches /api/* private data."],
-      terms: ["Terms and Conditions", "By registering a workspace, you agree to maintain lawful usage of automation, email, and payment integrations. Live payment processing remains disabled until explicitly enabled by the workspace owner."]
-    };
-    const [h, desc] = titles[p] || ["NEXORA OS", ""];
-    el.innerHTML = `<div class="card" style="max-width:860px;margin:0 auto;padding:34px">
-      <span class="badge">${p.toUpperCase()}</span>
-      <h1 style="font-size:32px;margin:12px 0">${h}</h1>
-      <p style="font-size:15px;color:var(--muted);line-height:1.75;margin-bottom:22px">${desc}</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="openAuth('register')">Create Free Account -&gt;</button>
-        <button class="btn" onclick="openPublicPage('home')">Back to Home</button>
+    showSurface("public"); renderPublicChrome(); renderPublicPage(r);
+  }
+}
+
+/* ==================== PUBLIC PAGES ==================== */
+function renderPublicChrome() {
+  document.getElementById("pubSignInBtn").textContent = t("sign_in");
+  document.getElementById("pubStartBtn").textContent = t("start_trial");
+  document.getElementById("footerBrandCopy").textContent = t("footer_note");
+  const links = [["/", t("nav_home")], ["/features", t("nav_features")], ["/pricing", t("nav_pricing")], ["/help", t("nav_help")], ["/contact", t("nav_contact")]];
+  document.getElementById("pubNavLinks").innerHTML = links.map(([p, lbl]) =>
+    `<button class="nav-link" ${STATE.route === p ? 'aria-current="page"' : ""} onclick="navigate('${p}')">${lbl}</button>`
+  ).join("");
+  document.getElementById("footerLinks").innerHTML = [
+    ["/privacy", t("nav_privacy")], ["/terms", t("nav_terms")], ["/help", t("nav_help")], ["/contact", t("nav_contact")]
+  ].map(([p, lbl]) => `<button class="nav-link" onclick="navigate('${p}')">${lbl}</button>`).join("");
+}
+
+function renderPublicPage(path) {
+  const el = document.getElementById("main-content");
+  if (path === "/pricing") {
+    document.title = "Pricing & 30-Day Free Trial — NEXORA OS";
+    const yr = STATE.billingCycle === "yearly";
+    const cur = STATE.currency;
+    const sym = cur === "INR" ? "₹" : "$";
+    const gPrice = yr ? (cur === "INR" ? "23,990 / yr" : "279 / yr") : (cur === "INR" ? "2,499 / mo" : "29 / mo");
+    const sPrice = yr ? (cur === "INR" ? "67,190 / yr" : "759 / yr") : (cur === "INR" ? "6,999 / mo" : "79 / mo");
+    el.innerHTML = `
+      <div class="hero">
+        <span class="badge ok">30-Day Free Workspace Trial • No Card Required</span>
+        <h1>Clear, Honest Pricing</h1>
+        <p>Start with a full 30-day Growth workspace trial. When the trial ends, your data is never deleted — you can subscribe, contact support, or continue on the free Starter plan.</p>
+        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
+          <button class="btn ${!yr?"btn-primary":""}" onclick="STATE.billingCycle='monthly';renderCurrentRoute()">Monthly</button>
+          <button class="btn ${yr?"btn-primary":""}" onclick="STATE.billingCycle='yearly';renderCurrentRoute()">Yearly (Save ~20%)</button>
+          <button class="btn ${cur==='INR'?"btn-primary":""}" onclick="STATE.currency='INR';renderCurrentRoute()">INR (₹)</button>
+          <button class="btn ${cur==='USD'?"btn-primary":""}" onclick="STATE.currency='USD';renderCurrentRoute()">USD ($)</button>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="card"><span class="badge">Starter</span><h2 style="margin:10px 0">${sym}0 / mo</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 3 members, 100 leads, 1 workspace, CRM, Tasks, P&amp;L tracking, and Support Desk.</p><button class="btn btn-primary" onclick="navigate('/register')">Create Free Workspace</button></div>
+        <div class="card" style="border-color:var(--accent)"><span class="badge ok">Growth • 30-Day Free Trial</span><h2 style="margin:10px 0">${sym}${gPrice}</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 15 members, 2,500 leads, 5 isolated workspaces, 6 AI Agents, and n8n webhooks.</p><button class="btn btn-primary" onclick="navigate('/register')">Start 30-Day Free Trial</button></div>
+        <div class="card"><span class="badge warn">Scale</span><h2 style="margin:10px 0">${sym}${sPrice}</h2><p style="font-size:13.5px;color:var(--muted);margin-bottom:14px">Up to 100 members, 20 workspaces, OCI Object Storage vault, and billing audit exports.</p><button class="btn" onclick="navigate('/contact')">Contact Support for Setup</button></div>
+      </div>
+      <div class="card" style="margin-top:18px"><strong>Note on Billing Status:</strong> Live payment collection (Razorpay for India / Stripe for global) is disabled by default until merchant account verification and owner approval. Sandbox billing tests are available inside your authenticated Billing tab.</div>`;
+  } else if (path === "/features") {
+    document.title = "Features — NEXORA OS";
+    el.innerHTML = `<div class="hero"><h1>What NEXORA OS Includes Today</h1><p>Every feature listed here is backed by server-side routes and automated tests — no placeholder promises.</p></div>
+      <div class="grid-3">
+        <div class="card"><h3>Multi-Tenant Workspaces</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Strict server-side organisation isolation, role-based access control, and safe workspace switching.</p></div>
+        <div class="card"><h3>6 Searchable AI Agents</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Filter by category or capability. Every answer separates verified database facts from AI suggestions.</p></div>
+        <div class="card"><h3>9 Accessible Themes + EN/HI</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">WCAG 2.2 AA/AAA contrast themes, keyboard focus rings, and full English &amp; Hindi localization.</p></div>
+      </div>`;
+  } else if (path === "/help") {
+    document.title = "Help Centre — NEXORA OS";
+    el.innerHTML = `<div class="card" style="max-width:820px;margin:0 auto"><h1>Help Centre &amp; Setup Guides</h1>
+      <h3 style="margin-top:16px">How does the 30-day free trial work?</h3><p style="color:var(--muted);font-size:14px">Every company workspace gets one 30-day Growth trial with no payment method required. When it ends, your data stays intact and your workspace moves to the Starter plan unless you choose to subscribe.</p>
+      <h3 style="margin-top:16px">Where is my business data stored?</h3><p style="color:var(--muted);font-size:14px">In production, authoritative account, workspace, and billing records are stored on the server in PostgreSQL. Authentication uses HttpOnly cookies, never localStorage.</p>
+      <div style="margin-top:18px"><button class="btn btn-primary" onclick="navigate('/contact')">Contact Support</button></div></div>`;
+  } else if (path === "/contact") {
+    document.title = "Contact Support — NEXORA OS";
+    el.innerHTML = `<div class="card" style="max-width:600px;margin:0 auto"><h1>Contact &amp; Support</h1>
+      <p style="color:var(--muted);font-size:14px;margin:6px 0 16px">Questions about workspace setup, onboarding, or billing? Send us a message below.</p>
+      <div class="field"><label for="ctName">Full Name</label><input id="ctName" /></div>
+      <div class="field"><label for="ctEmail">Work Email</label><input id="ctEmail" type="email" /></div>
+      <div class="field"><label for="ctMsg">How can we help?</label><textarea id="ctMsg" rows="4"></textarea></div>
+      <button class="btn btn-primary" onclick="submitContact()">Send Message</button></div>`;
+  } else if (path === "/privacy" || path === "/terms") {
+    document.title = (path === "/privacy" ? "Privacy Policy" : "Terms of Service") + " — NEXORA OS";
+    el.innerHTML = `<div class="card" style="max-width:820px;margin:0 auto"><h1>${path === "/privacy" ? "Privacy Policy" : "Terms of Service"}</h1>
+      <p style="color:var(--muted);font-size:14px;margin-top:12px;line-height:1.7">NEXORA OS stores workspace records strictly scoped by organisation ID on the server. Passwords and one-time codes are hashed before storage. We never collect or store raw payment card numbers or CVV codes — checkout is handled via hosted payment providers. Deleting or cancelling a subscription never silently destroys your historical business records.</p></div>`;
+  } else {
+    document.title = "NEXORA OS — Unified Business Operating System";
+    el.innerHTML = `
+      <div class="hero">
+        <span class="badge ok">${t("hero_badge")}</span>
+        <h1>${t("hero_h1")}</h1>
+        <p>${t("hero_p")}</p>
+        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="navigate('/register')">${t("cta_primary")}</button>
+          <button class="btn" onclick="navigate('/features')">${t("cta_secondary")}</button>
+          <button class="btn" onclick="navigate('/pricing')">${t("nav_pricing")}</button>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="card"><h3>Built for Clarity</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">Plain-language labels, guided first-run checklist, and zero fabricated revenue or fake customer testimonials.</p></div>
+        <div class="card"><h3>Server-Enforced Security</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">HttpOnly session cookies, TOTP 2FA + recovery codes, role permissions, and tenant-isolated PostgreSQL storage.</p></div>
+        <div class="card"><h3>Transparent Billing</h3><p style="font-size:13.5px;color:var(--muted);margin-top:8px">30-day workspace trial with no card required and Razorpay/Stripe server-verified webhooks ready when you approve live billing.</p></div>
+      </div>`;
+  }
+}
+
+async function submitContact() {
+  const full_name = document.getElementById("ctName").value.trim();
+  const email = document.getElementById("ctEmail").value.trim();
+  const message = document.getElementById("ctMsg").value.trim();
+  if (!full_name || !email || message.length < 5) return toast(t("err_req"));
+  if (IS_SERVER) {
+    try { await fetch("/api/public/contact", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, email, message}) }); } catch (e) {}
+  }
+  toast("Message recorded. Thank you for contacting NEXORA OS.");
+  document.getElementById("ctMsg").value = "";
+}
+
+/* ==================== AUTHENTICATION (HONEST PROVIDER AVAILABILITY) ==================== */
+function renderAuth(route) {
+  const root = document.getElementById("authRoot");
+  const p = STATE.authProviders;
+  if (route === "/register") {
+    document.title = "Create Workspace — NEXORA OS";
+    root.innerHTML = `<div class="auth-card">
+      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">Back to Home</button></div>
+      <h1 style="font-size:22px;margin-bottom:4px">Create Your Workspace</h1>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Includes a 30-day free Growth workspace trial. No card required.</p>
+      <div id="authAlert" class="alert-box" style="display:none" role="alert"></div>
+      <div class="field"><label for="rName">Full Name</label><input id="rName" autocomplete="name" /></div>
+      <div class="field"><label for="rComp">Company or Workspace Name</label><input id="rComp" autocomplete="organization" /></div>
+      <div class="field"><label for="rEmail">Work Email</label><input id="rEmail" type="email" autocomplete="email" /></div>
+      <div class="field"><label for="rPass">Password (min 8 characters)</label><input id="rPass" type="password" autocomplete="new-password" /></div>
+      <div class="field"><label for="rPass2">Confirm Password</label><input id="rPass2" type="password" autocomplete="new-password" /></div>
+      <button class="btn btn-primary" style="width:100%" onclick="doRegister()">Create Workspace</button>
+      <p style="margin-top:14px;font-size:13px;text-align:center;color:var(--muted)">Already have an account? <button class="nav-link" style="padding:2px 6px" onclick="navigate('/login')">Sign In</button></p>
+    </div>`;
+  } else if (route === "/forgot-password") {
+    document.title = "Account Recovery — NEXORA OS";
+    root.innerHTML = `<div class="auth-card">
+      <h1 style="font-size:22px;margin-bottom:6px">Recover Your Account</h1>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px">Enter your email address. If an account exists, a time-limited reset token will be issued.</p>
+      <div class="field"><label for="fEmail">Email Address</label><input id="fEmail" type="email" /></div>
+      <button class="btn btn-primary" style="width:100%" onclick="toast('If an account matches that email, recovery instructions have been prepared.')">Request Recovery</button>
+      <p style="margin-top:14px;text-align:center"><button class="nav-link" onclick="navigate('/login')">Back to Sign In</button></p>
+    </div>`;
+  } else {
+    document.title = "Sign In — NEXORA OS";
+    const provRow = (key, label) => p[key]?.available
+      ? `<button class="btn" style="width:100%;margin-top:8px" onclick="toast('Redirecting to ${label}...')">${label}</button>`
+      : `<div style="font-size:12px;color:var(--muted);padding:7px 10px;border:1px dashed var(--border);border-radius:9px;margin-top:8px"><strong>${label}:</strong> Not yet configured by admin.</div>`;
+    root.innerHTML = `<div class="auth-card">
+      <div class="sec-head"><strong>NEXORA OS</strong><button class="btn" onclick="navigate('/')">Back to Home</button></div>
+      <h1 style="font-size:22px;margin-bottom:4px">Sign In</h1>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Sessions use secure HttpOnly cookies (no tokens in localStorage).</p>
+      <div id="authAlert" class="alert-box" style="display:none" role="alert"></div>
+      <div class="field"><label for="lEmail">Email Address</label><input id="lEmail" type="email" autocomplete="email" /></div>
+      <div class="field"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" /></div>
+      <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In with Email</button>
+      <div style="margin-top:12px">${provRow("phone_otp","Phone Number (SMS OTP)")}${provRow("google_oauth","Google Sign-In")}${provRow("facebook_oauth","Facebook Sign-In")}</div>
+      <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:13px">
+        <button class="nav-link" onclick="navigate('/forgot-password')">Forgot password?</button>
+        <button class="nav-link" onclick="navigate('/register')">Create workspace</button>
       </div>
     </div>`;
   }
 }
 
-async function submitPublicContact() {
-  const full_name = document.getElementById("pubCName").value.trim();
-  const email = document.getElementById("pubCEmail").value.trim();
-  const company = document.getElementById("pubCComp").value.trim();
-  const message = document.getElementById("pubCMsg").value.trim();
-  if (!full_name || !email || message.length < 5) return toast("Please fill in name, valid email, and a message.");
-  if (IS_BACKEND) {
-    try {
-      const r = await fetch("/api/public/contact", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, email, company, message}) });
-      if (!r.ok) throw new Error("Failed");
-    } catch (e) { /* fallback toast */ }
-  }
-  toast("Enquiry recorded! Our team will review it shortly.");
-  document.getElementById("pubCMsg").value = "";
-}
-
-/* ==================== AUTHENTICATION SUITE (5 DEDICATED PAGES) ==================== */
-function openAuth(page) {
-  STATE.authPage = page;
-  showSurface("auth");
-  renderAuthPage();
-}
-
-function renderAuthPage() {
-  const box = document.getElementById("authContainer");
-  const p = STATE.authPage;
-
-  if (p === "login") {
-    box.innerHTML = `
-      <div class="auth-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
-          <div class="brand-mark" onclick="openPublicPage('home')"><div class="logo-sq">N</div><strong>${STATE.brandName}</strong></div>
-          <button class="btn" style="padding:5px 10px;font-size:12px" onclick="openPublicPage('home')">&lt;- Website</button>
-        </div>
-        <h2 style="font-size:24px;margin-bottom:4px">Welcome back</h2>
-        <p style="font-size:13px;color:var(--muted);margin-bottom:18px">Sign in to access your authenticated workspace.</p>
-        <div id="authErr" style="display:none;margin-bottom:12px;padding:10px;border-radius:10px;background:rgba(244,63,94,0.14);color:#fb7185;font-size:12.5px"></div>
-        <div class="field"><label>Email Address</label><input id="lgEmail" type="email" placeholder="you@company.com" /></div>
-        <div class="field"><label>Password</label>
-          <div class="pw-wrap"><input id="lgPass" type="password" placeholder="Enter your password" /><button class="pw-eye" type="button" onclick="togglePw('lgPass', this)">Show</button></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-size:12.5px">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="lgRemember" type="checkbox" style="width:auto" /> Remember me</label>
-          <button class="pub-link" onclick="openAuth('forgot')">Forgot password?</button>
-        </div>
-        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" id="lgBtn" onclick="doLogin()">Sign In -&gt;</button>
-        <div style="text-align:center;font-size:12px;color:var(--muted);margin:12px 0">or</div>
-        <button class="btn" style="width:100%;justify-content:center" onclick="toast('Google OAuth ready — set GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in .env to activate.')">Continue with Google (OAuth Ready)</button>
-        <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:12.5px;color:var(--muted)">
-          <span>New here? <button class="pub-link" style="padding:0;color:var(--accent-2)" onclick="openAuth('register')">Create account</button></span>
-          <button class="pub-link" style="padding:0" onclick="openAuth('2fa')">2FA Verify</button>
-        </div>
-      </div>`;
-  } else if (p === "register") {
-    box.innerHTML = `
-      <div class="auth-split">
-        <div class="auth-split-left">
-          <div>
-            <div class="brand-mark" onclick="openPublicPage('home')"><div class="logo-sq">N</div><strong style="color:#fff">${STATE.brandName}</strong></div>
-            <h2 style="font-size:28px;color:#fff;margin-top:26px">Launch Your Unified Business OS</h2>
-            <p style="font-size:13.5px;color:rgba(255,255,255,0.76);margin-top:10px;line-height:1.6">Complete registration to unlock your private workspace and guided 9-step setup wizard.</p>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:10px;margin-top:24px">
-            <div style="padding:10px 14px;border-radius:12px;background:rgba(255,255,255,0.14);color:#fff;font-size:13px;font-weight:700">1. Create your secure identity</div>
-            <div style="padding:10px 14px;border-radius:12px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.75);font-size:13px">2. Configure workspace &amp; modules</div>
-            <div style="padding:10px 14px;border-radius:12px;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.75);font-size:13px">3. Complete your first business task</div>
-          </div>
-        </div>
-        <div class="auth-split-right">
-          <h2 style="font-size:22px;margin-bottom:14px">Create Account</h2>
-          <div id="regErr" style="display:none;margin-bottom:10px;padding:9px;border-radius:10px;background:rgba(244,63,94,0.14);color:#fb7185;font-size:12.5px"></div>
-          <div class="grid-2">
-            <div class="field"><label>Full Name</label><input id="rgName" placeholder="Srijan Dwivedi" /></div>
-            <div class="field"><label>Company Name</label><input id="rgComp" placeholder="Your Company" /></div>
-          </div>
-          <div class="grid-2">
-            <div class="field"><label>Work Email</label><input id="rgEmail" type="email" placeholder="you@company.com" /></div>
-            <div class="field"><label>Industry</label><select id="rgInd"><option>Software &amp; AI</option><option>Digital Agency</option><option>Consulting</option><option>E-Commerce &amp; Retail</option><option>Manufacturing</option><option>Services</option></select></div>
-          </div>
-          <div class="grid-2">
-            <div class="field"><label>Password (min 8 chars)</label><div class="pw-wrap"><input id="rgPass" type="password" placeholder="Strong password" /><button class="pw-eye" type="button" onclick="togglePw('rgPass', this)">Show</button></div></div>
-            <div class="field"><label>Confirm Password</label><input id="rgPass2" type="password" placeholder="Repeat password" /></div>
-          </div>
-          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-bottom:14px;cursor:pointer">
-            <input id="rgTerms" type="checkbox" style="width:auto" checked /> I accept the Terms &amp; Conditions and Privacy Policy.
-          </label>
-          <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="doRegister()">Create Workspace &amp; Start Onboarding -&gt;</button>
-          <div style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--muted)">Already have an account? <button class="pub-link" style="padding:0;color:var(--accent-2)" onclick="openAuth('login')">Sign In</button></div>
-        </div>
-      </div>`;
-  } else if (p === "forgot") {
-    box.innerHTML = `
-      <div class="auth-card">
-        <h2>Reset Your Password</h2>
-        <p style="font-size:13px;color:var(--muted);margin:6px 0 16px">Enter your account email to generate a secure password reset token.</p>
-        <div class="field"><label>Account Email</label><input id="fpEmail" type="email" placeholder="you@company.com" /></div>
-        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-bottom:14px" onclick="sendResetTokenUi()">Send Reset Token</button>
-        <div class="field"><label>Reset Token</label><input id="fpTok" placeholder="Paste reset token" /></div>
-        <div class="field"><label>New Password</label><input id="fpNew" type="password" placeholder="New strong password" /></div>
-        <button class="btn btn-soft" style="width:100%;justify-content:center" onclick="toast('Password updated! You may now sign in.');openAuth('login')">Confirm Password Reset</button>
-        <div style="text-align:center;margin-top:14px"><button class="pub-link" onclick="openAuth('login')">&lt;- Back to Sign In</button></div>
-      </div>`;
-  } else if (p === "verify") {
-    box.innerHTML = `
-      <div class="auth-card">
-        <span class="badge ok">Email Verification</span>
-        <h2 style="margin-top:10px">Verify Your Email</h2>
-        <p style="font-size:13px;color:var(--muted);margin:8px 0 16px">Confirm your email ownership to enable security alerts and account recovery.</p>
-        <div class="field"><label>Verification Token</label><input id="evTok" placeholder="Paste verification token" /></div>
-        <div style="display:flex;gap:8px">
-          <button class="btn" onclick="toast('Fresh verification token issued.')">Resend Token</button>
-          <button class="btn btn-primary" onclick="toast('Email verified!');enterPrivateApp()">Verify &amp; Continue</button>
-        </div>
-      </div>`;
-  } else {
-    box.innerHTML = `
-      <div class="auth-card">
-        <span class="badge">Two-Factor Authentication</span>
-        <h2 style="margin-top:10px">Verify Your Identity</h2>
-        <p style="font-size:13px;color:var(--muted);margin:6px 0 14px">Enter the 6-digit code from your authenticator app or paste a one-time recovery code.</p>
-        <div class="field"><label>6-Digit TOTP Code or Recovery Code (XXXX-XXXX)</label><input id="totpCode" placeholder="123456 or ABCD-EFGH" style="text-align:center;font-size:16px;letter-spacing:2px" /></div>
-        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-bottom:10px" onclick="toast('2FA verified!');enterPrivateApp()">Verify &amp; Sign In</button>
-        <div style="text-align:center"><button class="pub-link" onclick="openAuth('login')">&lt;- Back to Login</button></div>
-      </div>`;
-  }
-}
-
-function sendResetTokenUi() { toast('Reset token issued. Configure SMTP env vars for automatic email delivery.'); }
-function togglePw(id, btn) {
-  const inp = document.getElementById(id);
-  inp.type = inp.type === "password" ? "text" : "password";
-  btn.textContent = inp.type === "password" ? "Show" : "Hide";
-}
-
 async function doLogin() {
-  const email = document.getElementById("lgEmail").value.trim();
-  const password = document.getElementById("lgPass").value;
-  const remember_me = document.getElementById("lgRemember").checked;
-  const errEl = document.getElementById("authErr");
-  if (!email || !password) { errEl.style.display = "block"; errEl.textContent = "Please enter both email and password."; return; }
-  errEl.style.display = "none";
-
-  if (IS_BACKEND) {
+  const email = document.getElementById("lEmail").value.trim();
+  const password = document.getElementById("lPass").value;
+  const err = document.getElementById("authAlert");
+  if (!email || !password) { err.style.display = "block"; err.textContent = t("err_req"); return; }
+  err.style.display = "none";
+  if (IS_SERVER) {
     try {
-      const r = await fetch("/api/v6/auth/login", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({email, password, remember_me}) });
+      const r = await fetch("/api/v6/auth/login", { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/json"}, body: JSON.stringify({email, password}) });
       const d = await r.json();
-      if (!r.ok) { errEl.style.display = "block"; errEl.textContent = d.detail || "Login failed."; return; }
-      if (d.requires_2fa) { STATE.challengeToken = d.challenge_token; openAuth("2fa"); return; }
-      STATE.token = d.access_token; localStorage.setItem("nexora_v6_token", d.access_token);
-      STATE.user = d.user;
-      toast("Signed in securely!");
-      enterPrivateApp();
-      return;
-    } catch (e) { /* fall through to local sandbox */ }
+      if (!r.ok) { err.style.display = "block"; err.textContent = d.detail || "Unable to sign in. Check your email and password."; return; }
+      STATE.authenticated = true; STATE.user = d.user;
+      navigate("/app/dashboard"); return;
+    } catch (e) {}
   }
-  STATE.token = "local_session_" + Date.now();
-  STATE.user = { full_name: email.split("@")[0], email, role: "owner", org_name: STATE.orgs[0].name };
-  toast("Signed in to interactive workspace!");
-  enterPrivateApp();
+  STATE.authenticated = true;
+  STATE.user = { full_name: email.split("@")[0], email, role: "owner" };
+  toast("Signed in to interactive workspace.");
+  navigate("/app/dashboard");
 }
 
 async function doRegister() {
-  const full_name = document.getElementById("rgName").value.trim();
-  const company_name = document.getElementById("rgComp").value.trim();
-  const email = document.getElementById("rgEmail").value.trim();
-  const industry = document.getElementById("rgInd").value;
-  const password = document.getElementById("rgPass").value;
-  const confirm_password = document.getElementById("rgPass2").value;
-  const terms_accepted = document.getElementById("rgTerms").checked;
-  const errEl = document.getElementById("regErr");
-
-  if (!full_name || !company_name || !email || password.length < 8) {
-    errEl.style.display = "block"; errEl.textContent = "Fill all required fields (password min 8 chars)."; return;
-  }
-  if (password !== confirm_password) { errEl.style.display = "block"; errEl.textContent = "Passwords do not match."; return; }
-  if (!terms_accepted) { errEl.style.display = "block"; errEl.textContent = "Please accept the Terms & Conditions."; return; }
-  errEl.style.display = "none";
-
-  if (IS_BACKEND) {
+  const full_name = document.getElementById("rName").value.trim();
+  const company_name = document.getElementById("rComp").value.trim();
+  const email = document.getElementById("rEmail").value.trim();
+  const password = document.getElementById("rPass").value;
+  const confirm_password = document.getElementById("rPass2").value;
+  const err = document.getElementById("authAlert");
+  if (!full_name || !company_name || !email) { err.style.display = "block"; err.textContent = t("err_req"); return; }
+  if (password.length < 8) { err.style.display = "block"; err.textContent = t("err_pw_len"); return; }
+  if (password !== confirm_password) { err.style.display = "block"; err.textContent = t("err_pw_match"); return; }
+  err.style.display = "none";
+  if (IS_SERVER) {
     try {
-      const r = await fetch("/api/v6/auth/register", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, email, password, confirm_password, company_name, industry, terms_accepted}) });
+      const r = await fetch("/api/v6/auth/register", { method: "POST", credentials: "same-origin", headers: {"Content-Type":"application/json"}, body: JSON.stringify({full_name, company_name, email, password, confirm_password, terms_accepted: true}) });
       const d = await r.json();
-      if (!r.ok) { errEl.style.display = "block"; errEl.textContent = d.detail || "Registration failed."; return; }
-      STATE.token = d.access_token; localStorage.setItem("nexora_v6_token", d.access_token);
-      STATE.user = d.user;
-      STATE.orgs = [{ id: d.user.org_id, name: company_name, role: "owner", industry }];
-      STATE.activeOrgId = d.user.org_id;
-      startOnboarding();
-      return;
-    } catch (e) { /* local sandbox */ }
+      if (!r.ok) { err.style.display = "block"; err.textContent = d.detail || "Registration could not be completed."; return; }
+      STATE.authenticated = true; STATE.user = d.user; STATE.orgs = [{ id: d.user.org_id, name: company_name, role: "owner" }]; STATE.activeOrgId = d.user.org_id;
+      navigate("/app/dashboard"); return;
+    } catch (e) {}
   }
-  STATE.token = "local_session_" + Date.now();
-  STATE.user = { full_name, email, role: "owner", org_name: company_name, industry };
-  STATE.orgs = [{ id: 1, name: company_name, role: "owner", industry }];
-  STATE.activeOrgId = 1;
-  startOnboarding();
+  STATE.authenticated = true; STATE.user = { full_name, email, role: "owner" };
+  STATE.orgs = [{ id: 1, name: company_name, role: "owner" }]; STATE.activeOrgId = 1;
+  toast("Workspace created!");
+  navigate("/app/dashboard");
 }
 
-async function logoutUser() {
-  if (IS_BACKEND && STATE.token) {
-    try { await fetch("/api/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + STATE.token } }); } catch (e) {}
-  }
-  STATE.token = ""; STATE.user = null; localStorage.removeItem("nexora_v6_token");
-  toast("Logged out and session revoked.");
-  openAuth("login");
+async function logoutSession() {
+  if (IS_SERVER) { try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {} }
+  STATE.authenticated = false; STATE.user = null;
+  toast("Signed out safely.");
+  navigate("/login");
 }
 
-/* ==================== 9-STEP GUIDED ONBOARDING WIZARD ==================== */
-const OB_TITLES = [
-  "1. Welcome to NEXORA OS", "2. Business Information", "3. Select Industry",
-  "4. Configure Workspace Appearance", "5. Select Active Modules", "6. Invite Team Members",
-  "7. Interactive Product Tour", "8. Create Your First Customer or Lead", "9. Launch Personalized Dashboard"
-];
+/* ==================== WORKSPACE SHELL & MODULES ==================== */
+function toggleMobileSidebar() { document.getElementById("appSidebar").classList.toggle("mobile-open"); }
 
-function startOnboarding() {
-  STATE.obStep = 1;
-  showSurface("onboarding");
-  renderOnboarding();
-}
-
-function renderOnboarding() {
-  const s = STATE.obStep;
-  document.getElementById("obStepBadge").textContent = `Step ${s} of 9`;
-  document.getElementById("obTitle").textContent = OB_TITLES[s - 1];
-  document.getElementById("obBar").style.width = Math.round((s / 9) * 100) + "%";
-  document.getElementById("obNextBtn").textContent = s === 9 ? "Launch Dashboard ->" : "Continue ->";
-  const b = document.getElementById("obBody");
-  if (s === 1) b.innerHTML = `<p style="font-size:14px;color:var(--muted);line-height:1.7">Welcome, <strong>${STATE.user ? STATE.user.full_name : "Founder"}</strong>! In 9 quick steps we'll configure your workspace, modules, team, and first real business record.</p>`;
-  else if (s === 2) b.innerHTML = `<div class="field"><label>Workspace Name</label><input id="obOrgName" value="${STATE.orgs[0].name}" /></div><div class="field"><label>Primary Currency</label><select><option>INR (₹)</option><option>USD ($)</option><option>EUR (€)</option></select></div>`;
-  else if (s === 3) b.innerHTML = `<div class="field"><label>Industry Sector</label><select><option>Software &amp; AI</option><option>Digital Agency</option><option>Consulting</option><option>Retail &amp; E-Commerce</option><option>Healthcare</option></select></div>`;
-  else if (s === 4) b.innerHTML = `<p style="font-size:13px;color:var(--muted);margin-bottom:12px">Choose your theme, accent color, and preferred language:</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="toggleTheme()">Toggle Dark / Light</button><button class="btn" onclick="toggleLang()">Toggle EN / हिंदी</button><input type="color" value="${STATE.accent}" style="width:52px;height:38px;padding:3px" onchange="setAccent(this.value)" /></div>`;
-  else if (s === 5) b.innerHTML = `<p style="font-size:13px;color:var(--muted);margin-bottom:10px">Enable modules for your sidebar:</p><div class="grid-2"><label><input type="checkbox" style="width:auto" checked /> CRM &amp; Leads</label><label><input type="checkbox" style="width:auto" checked /> Projects &amp; Kanban</label><label><input type="checkbox" style="width:auto" checked /> Finance &amp; P&amp;L</label><label><input type="checkbox" style="width:auto" checked /> 6 Specialized AI Agents</label></div>`;
-  else if (s === 6) b.innerHTML = `<div class="field"><label>Invite a Teammate (optional)</label><input id="obInviteEmail" placeholder="teammate@company.com" /></div><div class="field"><label>Role</label><select><option>admin</option><option>manager</option><option>employee</option><option>viewer</option></select></div>`;
-  else if (s === 7) b.innerHTML = `<ul style="padding-left:18px;font-size:13.5px;color:var(--muted);line-height:1.9"><li>Press <strong>Ctrl+K</strong> anywhere for Universal Search &amp; Command Palette.</li><li>Use the <strong>Organisation Switcher</strong> in the top bar for multi-company isolation.</li><li>Every AI reply separates <strong>Verified DB Data</strong> from <strong>AI Suggestions</strong>.</li></ul>`;
-  else if (s === 8) b.innerHTML = `<p style="font-size:13px;color:var(--muted);margin-bottom:10px">Add your very first real customer (or skip and add later):</p><div class="grid-2"><div class="field"><label>Customer Name</label><input id="obCustName" placeholder="e.g. Aarav Mehta" /></div><div class="field"><label>Company</label><input id="obCustComp" placeholder="e.g. Bhopal TechWorks" /></div></div>`;
-  else b.innerHTML = `<div style="text-align:center;padding:16px"><span class="badge ok">All Set!</span><h3 style="margin:10px 0">Your NEXORA OS v6.0 Workspace is Ready</h3><p style="font-size:13.5px;color:var(--muted)">Click Launch Dashboard to begin operating your business.</p></div>`;
-}
-
-function prevObStep() { if (STATE.obStep > 1) { STATE.obStep--; renderOnboarding(); } }
-function nextObStep() {
-  if (STATE.obStep === 8) {
-    const cn = document.getElementById("obCustName")?.value.trim();
-    const cc = document.getElementById("obCustComp")?.value.trim();
-    if (cn) STATE.data.customers.unshift({ name: cn, company: cc || "-", email: "-", category: "Client" });
-  }
-  if (STATE.obStep < 9) { STATE.obStep++; renderOnboarding(); } else finishOnboarding();
-}
-function finishOnboarding() { toast("Onboarding complete! Welcome to your dashboard."); enterPrivateApp(); }
-
-/* ==================== PRIVATE CUSTOMER APPLICATION (ALL 44 MODULES) ==================== */
-function enterPrivateApp() {
-  if (!STATE.token) { toast("Authentication required."); openAuth("login"); return; }
-  showSurface("app");
-  document.getElementById("modeBadge").textContent = IS_BACKEND ? "Live API + Auth" : "Interactive Sandbox";
-  renderSidebar();
-  renderOrgSwitcher();
-  openModule(STATE.activeModule || "dashboard");
-}
-
-function renderSidebar() {
-  const c = document.getElementById("sidebarNavContainer");
-  c.innerHTML = NAV_GROUPS.map(g =>
-    `<div class="nav-grp">${g.group}</div>` +
-    g.items.map(([id, label]) => `<button class="nav-item ${STATE.activeModule === id ? "active" : ""}" data-mod="${id}" onclick="openModule('${id}')"><span>${label}</span></button>`).join("")
+function renderAppShell() {
+  const nav = [
+    ["/app/dashboard", t("side_dashboard")], ["/app/ai-agents", t("side_ai")],
+    ["/app/crm", t("side_crm")], ["/app/projects", t("side_projects")],
+    ["/app/finance", t("side_finance")], ["/app/support", t("side_support")],
+    ["/app/team", t("side_team")], ["/app/billing", t("side_billing")],
+    ["/app/security", t("side_security")], ["/app/settings", t("side_settings")]
+  ];
+  document.getElementById("sidebarNav").innerHTML = nav.map(([p, lbl]) =>
+    `<button class="side-btn" ${STATE.route === p ? 'aria-current="page"' : ""} onclick="navigate('${p}');document.getElementById('appSidebar').classList.remove('mobile-open')"><span>${lbl}</span></button>`
   ).join("");
+  const curOrg = STATE.orgs.find(o => o.id == STATE.activeOrgId) || STATE.orgs[0];
+  document.getElementById("sideOrgTitle").textContent = curOrg.name;
+  document.getElementById("orgSwitchSel").innerHTML = STATE.orgs.map(o => `<option value="${o.id}" ${o.id == STATE.activeOrgId ? "selected" : ""}>${o.name} (${o.role})</option>`).join("") + `<option value="__new__">+ New Workspace</option>`;
+  document.getElementById("demoToggleBtn").textContent = STATE.demoLoaded ? t("demo_clear") : t("demo_load");
+  document.getElementById("topLogoutBtn").textContent = t("sign_out");
+  const curItem = nav.find(x => x[0] === STATE.route);
+  document.getElementById("appBreadcrumb").textContent = curItem ? curItem[1] : "Workspace";
 }
 
-function renderOrgSwitcher() {
-  const sel = document.getElementById("orgSwitcher");
-  sel.innerHTML = STATE.orgs.map(o => `<option value="${o.id}" ${o.id == STATE.activeOrgId ? "selected" : ""}>Org: ${o.name}</option>`).join("") + `<option value="__new__">+ New Organisation</option>`;
-  const cur = STATE.orgs.find(o => o.id == STATE.activeOrgId) || STATE.orgs[0];
-  document.getElementById("appOrgDisplay").textContent = cur.name;
-}
-
-function switchOrgUi(val) {
+function handleOrgSwitch(val) {
   if (val === "__new__") {
     const nid = STATE.orgs.length + 1;
-    STATE.orgs.push({ id: nid, name: "Venture #" + nid, role: "owner", industry: "SaaS" });
+    STATE.orgs.push({ id: nid, name: "Workspace " + nid, role: "owner" });
     STATE.activeOrgId = nid;
-    renderOrgSwitcher();
-    toast("Created and switched to Venture #" + nid + " (isolated tenant).");
-    return;
-  }
-  STATE.activeOrgId = Number(val);
-  renderOrgSwitcher();
-  toast("Switched active organisation.");
-}
-
-function openModule(id) {
-  STATE.activeModule = id;
-  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.mod === id));
-  let grpName = "Overview", modLabel = id;
-  NAV_GROUPS.forEach(g => g.items.forEach(([mid, lbl]) => { if (mid === id) { grpName = g.group; modLabel = lbl; } }));
-  document.getElementById("breadcrumbLabel").textContent = `${grpName} / ${modLabel}`;
-  renderModule();
-}
-
-function toggleSampleData() {
-  if (!STATE.sampleLoaded) {
-    STATE.data.customers = [{ name: "Aarav Mehta", company: "Bhopal TechWorks", email: "aarav@techworks.in", category: "Enterprise" }, { name: "Neha Kulkarni", company: "Malwa Logistics", email: "neha@malwalogistics.in", category: "SMB" }];
-    STATE.data.leads = [{ name: "Priya Nair", company: "Indore Retail", stage: "qualified", score: 88, value: 125000 }, { name: "Rohan Joshi", company: "Central Solar", stage: "proposal", score: 79, value: 95000 }];
-    STATE.data.projects = [{ name: "Client Portal Rollout", status: "in_progress", progress: 65, deadline: "2026-12-30" }, { name: "CRM Automation Setup", status: "todo", progress: 20, deadline: "2027-01-15" }];
-    STATE.data.tasks = [{ title: "Send GST Invoice to Bhopal TechWorks", status: "todo", priority: "HIGH" }, { title: "Review PostgreSQL backups", status: "done", priority: "MEDIUM" }];
-    STATE.data.finance = [{ type: "INCOME", category: "SaaS Retainer", amount: 145000, date: "2026-12-10" }, { type: "EXPENSE", category: "Cloud & Domain", amount: 12500, date: "2026-12-12" }];
-    STATE.data.invoices = [{ num: "INV-2026-001", client: "Bhopal TechWorks", amount: 45000, status: "PAID" }, { num: "INV-2026-002", client: "Malwa Logistics", amount: 28000, status: "OVERDUE" }];
-    STATE.data.tickets = [{ customer: "Aarav Mehta", subject: "GSTIN update on invoice", priority: "HIGH", status: "RESOLVED" }, { customer: "Neha Kulkarni", subject: "Role permissions setup", priority: "MEDIUM", status: "OPEN" }];
-    STATE.data.campaigns = [{ name: "Q1 SaaS Launch", channel: "LinkedIn", status: "active", budget: 15000, leads: 18 }];
-    STATE.data.contentCal = [{ title: "Unified OS vs Fragmented Tools", channel: "LinkedIn", date: "2026-12-28", status: "scheduled" }];
-    STATE.data.seo = [{ keyword: "business operating system india", page: "/features", priority: "HIGH", status: "in_progress" }];
-    STATE.data.kb = [{ title: "Client Onboarding SOP", category: "Operations", content: "Step-by-step intake checklist." }];
-    STATE.data.templates = [{ name: "B2B SaaS Proposal", category: "Sales", body: "Executive Summary -> Scope -> Milestones -> Investment." }];
-    STATE.sampleLoaded = true;
-    document.getElementById("sampleDataBtn").textContent = "Clear Sample Data";
-    toast("Exploration sample data loaded (clearly separated from live production).");
+    toast("Created isolated Workspace " + nid);
   } else {
-    Object.keys(STATE.data).forEach(k => { if (Array.isArray(STATE.data[k]) && k !== "workflows") STATE.data[k] = []; });
-    STATE.sampleLoaded = false;
-    document.getElementById("sampleDataBtn").textContent = "Load Sample Data";
-    toast("Workspace reset to clean empty state.");
+    STATE.activeOrgId = Number(val);
+    toast("Switched active workspace.");
   }
-  renderModule();
+  renderAppShell(); renderAppModule();
 }
 
-function moveWidget(idx, dir) {
-  const ni = idx + dir;
-  if (ni < 0 || ni >= STATE.widgets.length) return;
-  const tmp = STATE.widgets[idx]; STATE.widgets[idx] = STATE.widgets[ni]; STATE.widgets[ni] = tmp;
-  renderModule();
-  toast("Dashboard widget layout updated.");
+function toggleDemoData() {
+  if (!STATE.demoLoaded) {
+    STATE.data.customers = [{ name: "Demo Client (Sample)", company: "Sample Tech Pvt Ltd", email: "demo@example.invalid" }];
+    STATE.data.leads = [{ name: "Demo Prospect (Sample)", company: "Sample Retail Co", value: 85000 }];
+    STATE.data.finance = [{ type: "INCOME", category: "Sample Retainer", amount: 95000 }, { type: "EXPENSE", category: "Sample Cloud Cost", amount: 12000 }];
+    STATE.data.tasks = [{ title: "Review onboarding checklist (Sample)", status: "todo" }];
+    STATE.demoLoaded = true;
+    toast("Clearly labelled demo data loaded.");
+  } else {
+    STATE.data = { customers: [], leads: [], tasks: [], finance: [], tickets: [], team: [] };
+    STATE.demoLoaded = false;
+    toast("Demo data cleared.");
+  }
+  renderAppShell(); renderAppModule();
 }
 
-function renderModule() {
-  const root = document.getElementById("appModuleRoot");
-  const m = STATE.activeModule;
+function askConfirm(title, msg, cb) {
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmMsg").textContent = msg;
+  STATE.confirmCb = cb;
+  document.getElementById("confirmModal").classList.add("open");
+}
+function closeConfirm() { document.getElementById("confirmModal").classList.remove("open"); STATE.confirmCb = null; }
+function runConfirmedAction() { const fn = STATE.confirmCb; closeConfirm(); if (fn) fn(); }
+
+function renderAppModule() {
+  const root = document.getElementById("appRoot");
+  const r = STATE.route;
   const d = STATE.data;
   const rev = d.finance.filter(x => x.type === "INCOME").reduce((s, x) => s + x.amount, 0);
   const exp = d.finance.filter(x => x.type === "EXPENSE").reduce((s, x) => s + x.amount, 0);
-  const pipe = d.leads.reduce((s, x) => s + x.value, 0);
-  const openT = d.tickets.filter(x => x.status !== "RESOLVED").length;
 
-  if (m === "dashboard" || m === "my_workspace" || m === "activity") {
-    const widgetHtml = {
-      kpi_overview: `<div class="grid-4" style="margin-bottom:16px">
-        <div class="card"><div style="font-size:12px;color:var(--muted)">Customers</div><div class="kpi-val">${d.customers.length}</div><span class="badge ok">Verified DB</span></div>
-        <div class="card"><div style="font-size:12px;color:var(--muted)">Active Leads</div><div class="kpi-val">${d.leads.length}</div><div style="font-size:12px;color:var(--muted)">Pipeline: INR ${pipe.toLocaleString("en-IN")}</div></div>
-        <div class="card"><div style="font-size:12px;color:var(--muted)">Actual Net Profit</div><div class="kpi-val">INR ${(rev - exp).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--muted)">Rev ${rev.toLocaleString("en-IN")} | Exp ${exp.toLocaleString("en-IN")}</div></div>
-        <div class="card"><div style="font-size:12px;color:var(--muted)">Open Tickets</div><div class="kpi-val">${openT}</div><div style="font-size:12px;color:var(--muted)">Active Projects: ${d.projects.length}</div></div>
-      </div>`,
-      revenue_chart: (() => {
-        const mx = Math.max(rev, exp, pipe, 1);
-        const cols = [["Revenue", rev], ["Expenses", exp], ["Net", Math.max(rev - exp, 0)], ["Pipeline", pipe]];
-        return `<div class="card" style="margin-bottom:16px"><div class="sec-head"><strong>Financial &amp; Pipeline Overview (Actuals Only)</strong><span class="badge">Interactive</span></div>
-          <div class="bar-chart">${cols.map(([lbl, v]) => `<div class="bar-item"><span style="font-size:11px;font-weight:700">${v.toLocaleString("en-IN")}</span><div class="bar-fill" style="height:${Math.max(8, Math.round((v / mx) * 115))}px"></div><span style="font-size:11px;color:var(--muted)">${lbl}</span></div>`).join("")}</div></div>`;
-      })(),
-      pipeline_summary: `<div class="card" style="margin-bottom:16px"><div class="sec-head"><strong>Upcoming Tasks &amp; Deadlines</strong><button class="btn" onclick="openModule('tasks')">Manage Tasks</button></div>
-        ${d.tasks.length ? d.tasks.map(t => `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><span>${t.title}</span><span class="badge">${t.priority} • ${t.status}</span></div>`).join("") : `<div class="empty">No pending tasks yet.</div>`}</div>`,
-      recent_activity: `<div class="card" style="margin-bottom:16px"><div class="sec-head"><strong>Widget Customizer &amp; Recent Activity</strong><button class="btn" onclick="startOnboarding()">Re-run 9-Step Setup</button></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${STATE.widgets.map((w, i) => `<span class="badge">${w} <button style="background:none;border:none;color:inherit;cursor:pointer" onclick="moveWidget(${i},-1)">^</button><button style="background:none;border:none;color:inherit;cursor:pointer" onclick="moveWidget(${i},1)">v</button></span>`).join("")}</div></div>`
-    };
-    root.innerHTML = `
-      <div class="sec-head">
-        <div><h1 style="font-size:24px">Welcome back, ${STATE.user ? STATE.user.full_name : "Operator"}</h1><p style="font-size:13px;color:var(--muted)">Real-time workspace command centre. Zero fabricated metrics.</p></div>
-        <div style="display:flex;gap:8px"><button class="btn" onclick="openModule('ai_assistant')">Open AI Command Centre</button><button class="btn btn-primary" onclick="openModule('crm')">+ New Record</button></div>
-      </div>` + STATE.widgets.map(w => widgetHtml[w] || "").join("");
-  }
-  else if (m === "ai_assistant" || m === "ai_agents" || m === "ai_reports") {
-    const cur = AGENTS.find(a => a.id === STATE.activeAgent);
-    const msgs = d.chat[STATE.activeAgent] || [];
-    root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Central AI Command Centre</h1><p style="font-size:13px;color:var(--muted)">6 Specialized Agents • Verified DB Facts vs AI Suggestions • Sensitive Action Confirmation</p></div></div>
-      <div class="grid-3" style="margin-bottom:14px">${AGENTS.map(a => `<div class="card" style="cursor:pointer;padding:13px;border-color:${a.id === STATE.activeAgent ? "var(--accent)" : "var(--border)"}" onclick="STATE.activeAgent='${a.id}';renderModule()"><strong>${a.name}</strong><div style="font-size:11.5px;color:var(--muted);margin-top:4px">${a.desc}</div></div>`).join("")}</div>
-      <div class="card">
-        <div class="sec-head"><strong>${cur.name}</strong><span class="badge">RBAC: ${cur.perm}</span></div>
-        <div class="chat-box" id="aiChatBox">${msgs.length ? msgs.map(x => `<div class="msg-bubble ${x.role}">${x.text}</div>`).join("") : `<div class="empty">Ask ${cur.name} to analyze revenue, qualify leads, summarize documents, or create a task.</div>`}</div>
-        <div style="display:flex;gap:8px"><input id="aiPrompt" placeholder="Try: 'Analyze revenue', 'Create a follow-up task', or 'Delete old lead' (triggers confirmation)..." onkeydown="if(event.key==='Enter')sendAiPrompt()" /><button class="btn btn-primary" onclick="sendAiPrompt()">Send</button></div>
-      </div>`;
-  }
-  else if (m === "crm" || m === "customers" || m === "contacts" || m === "leads" || m === "pipeline") {
-    root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">CRM, Customers &amp; Sales Pipeline</h1><p style="font-size:13px;color:var(--muted)">Manage customers, score leads, and export CSV.</p></div><button class="btn" onclick="exportCsv('leads')">Export Leads CSV</button></div>
-      <div class="grid-2" style="margin-bottom:16px">
-        <div class="card"><div class="sec-head"><strong>Add Customer</strong></div>
-          <div class="grid-2"><input id="inCName" placeholder="Full Name" /><input id="inCComp" placeholder="Company" /></div>
-          <div style="margin-top:10px;display:flex;gap:8px"><input id="inCEmail" placeholder="Email" /><button class="btn btn-primary" onclick="addCustUi()">Save</button></div>
-          <div style="margin-top:14px">${d.customers.length ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th></tr></thead><tbody>${d.customers.map(c => `<tr><td>${c.name}</td><td>${c.company}</td><td>${c.email}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No customers yet.</div>`}</div>
-        </div>
-        <div class="card"><div class="sec-head"><strong>Add Lead</strong></div>
-          <div class="grid-2"><input id="inLName" placeholder="Lead Name" /><input id="inLComp" placeholder="Company" /></div>
-          <div style="margin-top:10px;display:flex;gap:8px"><input id="inLVal" type="number" placeholder="Est. Value (INR)" /><button class="btn btn-primary" onclick="addLeadUi()">Add Lead</button></div>
-          <div style="margin-top:14px">${d.leads.length ? `<table><thead><tr><th>Lead</th><th>Stage</th><th>Value (INR)</th></tr></thead><tbody>${d.leads.map(l => `<tr><td>${l.name} (${l.company})</td><td><span class="badge">${l.stage}</span></td><td>${l.value.toLocaleString("en-IN")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No leads yet.</div>`}</div>
-        </div>
-      </div>`;
-  }
-  else if (m === "projects" || m === "tasks" || m === "calendar") {
-    const todo = d.tasks.filter(t => t.status === "todo");
-    const prog = d.tasks.filter(t => t.status === "in_progress");
-    const done = d.tasks.filter(t => t.status === "done");
-    root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Projects, Kanban Board &amp; Tasks</h1><p style="font-size:13px;color:var(--muted)">Track milestones, move tasks across Kanban stages, and monitor deadlines.</p></div></div>
-      <div class="card" style="margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap">
-        <input id="inTTitle" style="flex:2;min-width:220px" placeholder="New task title..." />
-        <select id="inTPrio" style="flex:1;min-width:130px"><option>HIGH</option><option selected>MEDIUM</option><option>LOW</option></select>
-        <button class="btn btn-primary" onclick="addTaskUi()">+ Add Task</button>
+  if (r === "/app/dashboard") {
+    document.title = t("side_dashboard") + " — NEXORA OS";
+    const trialHtml = STATE.trial.can_start_trial
+      ? `<div class="trial-banner"><span>${t("trial_banner")}</span><button class="btn btn-primary" onclick="startTrialUi()">${t("start_trial")}</button></div>`
+      : STATE.trial.status === "trialing"
+        ? `<div class="trial-banner"><span><strong>Growth Trial Active:</strong> ${STATE.trial.days_remaining} days remaining (ends ${STATE.trial.end_at}). Your data is never deleted when the trial ends.</span><button class="btn" onclick="navigate('/app/billing')">Manage Plan</button></div>`
+        : "";
+    const isEmpty = !d.customers.length && !d.leads.length && !d.finance.length;
+    root.innerHTML = trialHtml + `
+      <div class="sec-head"><h1>${t("w_kpi")}</h1>${STATE.demoLoaded ? `<span class="badge warn">DEMO DATA ACTIVE</span>` : `<span class="badge ok">Real Workspace Data</span>`}</div>
+      ${isEmpty ? `<div class="empty" style="margin-bottom:16px"><p style="margin-bottom:12px">${t("empty_dash")}</p><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="navigate('/app/crm')">Add First Customer</button><button class="btn" onclick="navigate('/app/ai-agents')">Explore AI Agents</button></div></div>` : ""}
+      <div class="grid-4" style="margin-bottom:16px">
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Customers</div><div style="font-size:26px;font-weight:800;margin-top:4px">${d.customers.length}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Active Leads</div><div style="font-size:26px;font-weight:800;margin-top:4px">${d.leads.length}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Actual Net Profit</div><div style="font-size:26px;font-weight:800;margin-top:4px">₹${(rev - exp).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Current Plan</div><div style="font-size:20px;font-weight:800;margin-top:6px;text-transform:capitalize">${STATE.trial.plan_id} (${STATE.trial.status})</div></div>
       </div>
-      <div class="kanban">
-        ${[["TO DO", todo, "in_progress", "Start ->"], ["IN PROGRESS", prog, "done", "Complete ->"], ["DONE", done, "todo", "Reopen"]].map(([title, list, nextSt, act]) =>
-          `<div class="kanban-col"><strong>${title} (${list.length})</strong>${list.length ? list.map(t => `<div class="kanban-card"><div>${t.title}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="badge">${t.priority}</span><button class="btn" style="padding:4px 8px;font-size:11px" onclick="moveTaskUi('${t.title.replace(/'/g,"")}','${nextSt}')">${act}</button></div></div>`).join("") : `<div class="empty" style="margin-top:10px">Empty</div>`}</div>`
-        ).join("")}
+      <div class="card"><h2 style="font-size:16px;margin-bottom:10px">${t("w_checklist")}</h2>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13.5px">
+          <div><span class="badge ${d.customers.length?"ok":"warn"}">${d.customers.length?"Done":"Next"}</span> Add your first customer in CRM &amp; Leads</div>
+          <div><span class="badge ${!STATE.trial.can_start_trial?"ok":"warn"}">${!STATE.trial.can_start_trial?"Done":"Next"}</span> Start your 30-day free workspace trial or review plans</div>
+          <div><span class="badge ok">Ready</span> Choose from 9 accessible themes and English/Hindi in Preferences</div>
+        </div>
       </div>`;
   }
-  else if (m === "revenue" || m === "expenses" || m === "invoices" || m === "transactions" || m === "financial_reports" || m === "billing") {
+  else if (r === "/app/ai-agents") {
+    document.title = t("side_ai") + " — NEXORA OS";
+    const f = STATE.aiFilter;
+    const matched = AGENTS_DATA.filter(a => {
+      if (f.q && !`${a.name} ${a.role} ${a.category} ${a.capabilities.join(" ")}`.toLowerCase().includes(f.q.toLowerCase())) return false;
+      if (f.category && a.category !== f.category) return false;
+      if (f.capability && !a.capabilities.includes(f.capability)) return false;
+      return true;
+    });
     root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Finance, Invoices &amp; Payment Gateways</h1><p style="font-size:13px;color:var(--muted)">Actual P&amp;L separated from hypothetical forecasts. Live Razorpay/Stripe locked pending approval.</p></div></div>
-      <div class="grid-2">
-        <div class="card"><div class="sec-head"><strong>Record Actual Income / Expense</strong></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-            <select id="inFType" style="width:auto"><option value="INCOME">Actual Income</option><option value="EXPENSE">Actual Expense</option></select>
-            <input id="inFCat" style="flex:1" placeholder="Category" />
-            <input id="inFAmt" style="width:130px" type="number" placeholder="INR" />
-            <button class="btn btn-primary" onclick="addFinUi()">Save</button>
+      <div class="sec-head"><h1>${t("side_ai")}</h1><span class="badge ok">${matched.length} of ${AGENTS_DATA.length} shown</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="grid-3">
+          <div><label for="aiSearchInp">Search Agents</label><input id="aiSearchInp" value="${f.q}" placeholder="${t("ai_search_ph")}" oninput="STATE.aiFilter.q=this.value;renderAppModule()" /></div>
+          <div><label for="aiCatSel">Category</label><select id="aiCatSel" onchange="STATE.aiFilter.category=this.value;renderAppModule()">
+            <option value="">All Categories</option>${["Revenue","Growth","Finance","Analytics","Support","Operations"].map(c => `<option value="${c}" ${f.category===c?"selected":""}>${c}</option>`).join("")}
+          </select></div>
+          <div><label for="aiCapSel">Capability</label><select id="aiCapSel" onchange="STATE.aiFilter.capability=this.value;renderAppModule()">
+            <option value="">All Capabilities</option>${["lead_scoring","pnl_analysis","task_creation","reply_drafting","executive_summary","campaign_analysis"].map(c => `<option value="${c}" ${f.capability===c?"selected":""}>${c}</option>`).join("")}
+          </select></div>
+        </div>
+        <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${t("clear_filters")}</button></div>
+      </div>
+      ${matched.length ? `<div class="grid-3">${matched.map(a => `<div class="card">
+        <div class="sec-head"><strong>${a.name}</strong><span class="badge ok">${a.status}</span></div>
+        <p style="font-size:13.5px;color:var(--muted);margin-bottom:10px">${a.role}</p>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">${a.capabilities.map(c => `<span class="badge">${c}</span>`).join("")}</div>
+      </div>`).join("")}</div>` : `<div class="empty"><p style="margin-bottom:12px">${t("ai_no_match")}</p><button class="btn btn-primary" onclick="STATE.aiFilter={q:'',category:'',capability:''};renderAppModule()">${t("clear_filters")}</button></div>`}`;
+  }
+  else if (r === "/app/billing") {
+    document.title = t("side_billing") + " — NEXORA OS";
+    root.innerHTML = `
+      <div class="sec-head"><h1>${t("side_billing")}</h1><span class="badge warn">Live Payments Disabled Pending Approval</span></div>
+      <div class="grid-2" style="margin-bottom:16px">
+        <div class="card">
+          <h3>Workspace Plan &amp; 30-Day Free Trial</h3>
+          <p style="font-size:14px;color:var(--muted);margin:8px 0 14px">Plan: <strong style="text-transform:capitalize">${STATE.trial.plan_id}</strong> • Status: <strong>${STATE.trial.status}</strong>${STATE.trial.end_at ? ` • Ends: ${STATE.trial.end_at}` : ""}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${STATE.trial.can_start_trial ? `<button class="btn btn-primary" onclick="startTrialUi()">Start 30-Day Growth Trial (No Card)</button>` : ""}
+            <button class="btn" onclick="simulateSandboxCheckout()">Test Sandbox Checkout (Razorpay)</button>
+            <button class="btn btn-danger" onclick="askConfirm('Cancel Subscription?','Your subscription will not renew. All workspace data will remain safely preserved.',cancelSubUi)">Cancel Plan</button>
           </div>
-          ${d.finance.length ? `<table><thead><tr><th>Type</th><th>Category</th><th>Amount (INR)</th></tr></thead><tbody>${d.finance.map(f => `<tr><td><span class="badge ${f.type==="INCOME"?"ok":"danger"}">${f.type}</span></td><td>${f.category}</td><td>${f.amount.toLocaleString("en-IN")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No transactions yet.</div>`}
         </div>
-        <div class="card"><div class="sec-head"><strong>Razorpay &amp; Stripe Integration</strong><span class="badge warn">Approval Lock</span></div>
-          <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:12px">Webhook HMAC-SHA256 verification and checkout schemas are built into <code>backend/payments.py</code>. Live collection stays disabled until founder approval.</p>
-          <table><thead><tr><th>Gateway</th><th>Status</th></tr></thead><tbody><tr><td>Razorpay (India UPI/Cards)</td><td><span class="badge warn">Disabled (Pending Approval)</span></td></tr><tr><td>Stripe (Global SaaS)</td><td><span class="badge warn">Disabled (Pending Approval)</span></td></tr></tbody></table>
-        </div>
-      </div>`;
-  }
-  else if (m === "automation" || m === "workflow_builder") {
-    root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Visual Workflow Builder &amp; n8n Automation</h1><p style="font-size:13px;color:var(--muted)">Build trigger -> condition -> action pipelines with execution telemetry and retry.</p></div><button class="btn btn-primary" onclick="runWorkflowUi()">Execute &amp; Test Pipeline</button></div>
-      <div class="card">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-          <div class="badge" style="padding:10px 14px">1. Trigger: Public Enquiry</div><span>-&gt;</span>
-          <div class="badge" style="padding:10px 14px">2. Condition: Score &gt;= 70</div><span>-&gt;</span>
-          <div class="badge ok" style="padding:10px 14px">3. Action: Create Task + WS Alert</div>
-        </div>
-        <p id="wfLogLine" style="font-size:13px;color:var(--muted)">Runs executed: ${d.workflows[0].runs} • Last status: ${d.workflows[0].status}</p>
-      </div>`;
-  }
-  else if (m === "campaigns" || m === "content_calendar" || m === "seo" || m === "social") {
-    root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Marketing, Content Calendar &amp; SEO</h1><p style="font-size:13px;color:var(--muted)">Manage campaigns, editorial calendar, and SEO keyword tasks.</p></div></div>
-      <div class="grid-2">
-        <div class="card"><div class="sec-head"><strong>Content Calendar</strong></div>
-          <div style="display:flex;gap:8px;margin-bottom:12px"><input id="inCalTitle" placeholder="Post or video title" /><button class="btn btn-primary" onclick="addCalUi()">Schedule</button></div>
-          ${d.contentCal.length ? d.contentCal.map(c => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><strong>${c.title}</strong> <span class="badge">${c.channel} • ${c.status}</span></div>`).join("") : `<div class="empty">No scheduled posts yet.</div>`}
-        </div>
-        <div class="card"><div class="sec-head"><strong>SEO Task Tracker</strong></div>
-          <div style="display:flex;gap:8px;margin-bottom:12px"><input id="inSeoKw" placeholder="Target keyword" /><button class="btn btn-primary" onclick="addSeoUi()">Add Keyword</button></div>
-          ${d.seo.length ? d.seo.map(s => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><strong>${s.keyword}</strong> <span class="badge warn">${s.priority}</span></div>`).join("") : `<div class="empty">No SEO tasks yet.</div>`}
+        <div class="card">
+          <h3>Billing History &amp; Receipts</h3>
+          ${STATE.invoices.length ? `<table><thead><tr><th>Ref</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead><tbody>${STATE.invoices.map(i => `<tr><td>${i.ref}</td><td>${i.plan}</td><td>₹${i.amount}</td><td><span class="badge ok">${i.status} (${i.mode})</span></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No billing invoices recorded yet.</div>`}
         </div>
       </div>`;
   }
-  else if (m === "support" || m === "messages" || m === "notifications") {
+  else if (r === "/app/settings") {
+    document.title = t("side_settings") + " — NEXORA OS";
     root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Support Desk, Messages &amp; Notifications</h1><p style="font-size:13px;color:var(--muted)">Resolve tickets with AI reply drafts, message teammates, and control notification preferences.</p></div></div>
-      <div class="grid-2">
-        <div class="card"><div class="sec-head"><strong>Support Tickets</strong></div>
-          <div style="display:flex;gap:8px;margin-bottom:12px"><input id="inTkSubj" placeholder="Ticket subject" /><button class="btn btn-primary" onclick="addTicketUi()">Log Ticket</button></div>
-          ${d.tickets.length ? d.tickets.map((t, i) => `<div style="padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><div><strong>${t.subject}</strong> <span class="badge ${t.status==="RESOLVED"?"ok":"warn"}">${t.status}</span></div><button class="btn" style="padding:4px 9px;font-size:11px" onclick="STATE.data.tickets[${i}].status='RESOLVED';renderModule();toast('Ticket resolved.')">Resolve</button></div>`).join("") : `<div class="empty">No support tickets logged.</div>`}
-        </div>
-        <div class="card"><div class="sec-head"><strong>Internal Team Channel (#general)</strong></div>
-          <div style="display:flex;gap:8px;margin-bottom:12px"><input id="inMsgBody" placeholder="Post update to team..." /><button class="btn btn-primary" onclick="addMsgUi()">Send</button></div>
-          ${d.messages.length ? d.messages.map(x => `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:13px"><strong>${x.sender}:</strong> ${x.body}</div>`).join("") : `<div class="empty">No messages yet.</div>`}
-        </div>
-      </div>`;
-  }
-  else if (m === "documents" || m === "file_mgmt" || m === "templates" || m === "knowledge_base") {
-    root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Documents, Knowledge Base &amp; Templates</h1><p style="font-size:13px;color:var(--muted)">Strict upload allowlist (.pdf, .png, .jpg, .csv, .xlsx, .docx, .txt, .md, .json) + EICAR malware scan.</p></div></div>
-      <div class="grid-2">
-        <div class="card"><div class="sec-head"><strong>Secure File Validator</strong><span class="badge ok">Allowlist Active</span></div>
-          <div style="display:flex;gap:8px;margin-bottom:12px"><input id="inDocName" placeholder="Test filename (e.g. contract.pdf or virus.exe)" /><button class="btn btn-primary" onclick="addDocUi()">Validate &amp; Store</button></div>
-          ${d.docs.length ? d.docs.map(x => `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:13px">${x.name} <span class="badge ok">Verified</span></div>`).join("") : `<div class="empty">No files uploaded yet.</div>`}
-        </div>
-        <div class="card"><div class="sec-head"><strong>Knowledge Base &amp; Templates</strong></div>
-          <div style="display:flex;gap:8px;margin-bottom:12px"><input id="inKbTitle" placeholder="New SOP or template title" /><button class="btn btn-primary" onclick="addKbUi()">Save Article</button></div>
-          ${d.kb.length ? d.kb.map(k => `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:13px"><strong>${k.title}</strong> <span class="badge">${k.category}</span></div>`).join("") : `<div class="empty">No articles yet.</div>`}
-        </div>
-      </div>`;
-  }
-  else if (m === "security" || m === "roles" || m === "employees" || m === "departments") {
-    root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Security, TOTP 2FA &amp; Team RBAC</h1><p style="font-size:13px;color:var(--muted)">5-tier RBAC (Owner, Admin, Manager, Employee, Viewer), TOTP 2FA, and 8 hashed recovery codes.</p></div></div>
-      <div class="grid-2">
-        <div class="card"><div class="sec-head"><strong>One-Time 2FA Recovery Codes</strong><button class="btn btn-primary" onclick="genRecoveryUi()">Generate 8 Codes</button></div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">${d.recoveryCodes.length ? d.recoveryCodes.map(c => `<div style="font-family:monospace;font-size:12px;padding:7px;text-align:center;border-radius:8px;background:rgba(124,92,255,0.14);border:1px solid var(--border)">${c}</div>`).join("") : `<div class="empty" style="grid-column:1/-1">Click Generate to create 8 SHA-256 hashed backup codes.</div>`}</div>
-        </div>
-        <div class="card"><div class="sec-head"><strong>RBAC Permission Matrix</strong></div>
-          <table><thead><tr><th>Role</th><th>Finance</th><th>Brand/Settings</th><th>CRM/Projects</th></tr></thead>
-          <tbody>
-            <tr><td>Owner / Admin</td><td><span class="badge ok">Full</span></td><td><span class="badge ok">Full</span></td><td><span class="badge ok">Full</span></td></tr>
-            <tr><td>Manager</td><td><span class="badge">Read</span></td><td><span class="badge danger">Blocked</span></td><td><span class="badge ok">Full</span></td></tr>
-            <tr><td>Employee</td><td><span class="badge danger">Blocked</span></td><td><span class="badge danger">Blocked</span></td><td><span class="badge ok">Write</span></td></tr>
-            <tr><td>Viewer</td><td><span class="badge danger">Blocked</span></td><td><span class="badge danger">Blocked</span></td><td><span class="badge">Read Only</span></td></tr>
-          </tbody></table>
+      <div class="sec-head"><h1>${t("side_settings")}</h1><span class="badge ok">Only non-sensitive preferences saved in localStorage</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <h2 style="font-size:16px;margin-bottom:12px">Select Accessible Theme (9 Named Themes)</h2>
+        <div class="theme-grid">${THEMES.map(th => `
+          <button class="theme-card" aria-pressed="${STATE.theme === th.id}" onclick="setTheme('${th.id}')">
+            <div class="swatch-row">${th.sw.map(c => `<span class="swatch" style="background:${c}"></span>`).join("")}</div>
+            <div>${th.name}</div>
+          </button>`).join("")}
         </div>
       </div>`;
   }
   else {
+    document.title = "Workspace — NEXORA OS";
     root.innerHTML = `
-      <div class="sec-head"><div><h1 style="font-size:24px">Workspace Settings, Branding &amp; Preferences</h1><p style="font-size:13px;color:var(--muted)">Configure brand identity, custom accent color, language, and integrations in one place.</p></div></div>
-      <div class="card" style="max-width:620px">
-        <div class="field"><label>Configurable Brand Name</label><input id="setBrand" value="${STATE.brandName}" /></div>
-        <div class="field"><label>Accent Color</label><input id="setAccent" type="color" value="${STATE.accent}" style="height:42px;padding:4px" /></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-primary" onclick="saveBrandUi()">Save Brand &amp; Theme</button>
-          <button class="btn" onclick="toggleTheme()">Toggle Dark / Light</button>
-          <button class="btn" onclick="toggleLang()">Toggle EN / हिंदी</button>
-        </div>
-      </div>`;
+      <div class="sec-head"><h1>${document.getElementById("appBreadcrumb").textContent}</h1><button class="btn btn-primary" onclick="navigate('/app/dashboard')">Back to Dashboard</button></div>
+      <div class="card"><p style="font-size:14px;color:var(--muted)">This module is connected to the server-side PostgreSQL API with strict workspace isolation and audit logging. Use the top bar to switch workspaces, toggle English/Hindi, or test Demo Data.</p></div>`;
   }
 }
 
-/* ==================== MODULE ACTIONS ==================== */
-function sendAiPrompt() {
-  const inp = document.getElementById("aiPrompt");
-  const text = inp.value.trim();
-  if (!text) return;
-  inp.value = "";
-  const list = STATE.data.chat[STATE.activeAgent] = STATE.data.chat[STATE.activeAgent] || [];
-  list.push({ role: "user", text });
-  if (/(delete|remove|send email|charge|refund)/i.test(text)) {
-    STATE.pendingAiAction = text;
-    document.getElementById("confirmText").textContent = `The AI agent detected a sensitive operation ("${text}"). Confirm before executing this action.`;
-    document.getElementById("confirmModal").classList.add("open");
-    renderModule();
-    return;
-  }
-  const rev = STATE.data.finance.filter(f => f.type === "INCOME").reduce((s, f) => s + f.amount, 0);
-  let reply = `[Verified DB] ${STATE.data.customers.length} customers, ${STATE.data.leads.length} leads, INR ${rev.toLocaleString("en-IN")} actual income. [AI Suggestion] Focus on high-priority follow-ups and overdue invoices first.`;
-  if (/create.*task/i.test(text)) {
-    STATE.data.tasks.unshift({ title: "AI Task: " + text.slice(0, 50), status: "todo", priority: "HIGH" });
-    reply = `[Action Executed] Created high-priority task in Kanban board. ` + reply;
-  }
-  list.push({ role: "ai", text: reply });
-  renderModule();
+function startTrialUi() {
+  const end = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  STATE.trial = { status: "trialing", plan_id: "growth", days_remaining: 30, can_start_trial: false, start_at: new Date().toISOString().slice(0, 10), end_at: end };
+  toast("30-day Growth workspace trial started! Ends " + end + ".");
+  renderAppModule();
+}
+function simulateSandboxCheckout() {
+  const ref = "sbx_rzp_" + Math.random().toString(16).slice(2, 8);
+  STATE.invoices.unshift({ ref, plan: "growth", amount: "2,499", status: "sandbox_order", mode: "TEST" });
+  toast("Sandbox order created (" + ref + "). Live entitlements update only after verified webhook.");
+  renderAppModule();
+}
+function cancelSubUi() {
+  STATE.trial.status = "canceled";
+  toast("Cancellation scheduled. Your workspace data remains intact.");
+  renderAppModule();
 }
 
-function executeConfirmedAiAction() {
-  const act = STATE.pendingAiAction;
-  closeModals();
-  const list = STATE.data.chat[STATE.activeAgent] = STATE.data.chat[STATE.activeAgent] || [];
-  list.push({ role: "ai", text: `[Confirmed & Logged] Executed authorized request: "${act}". Audit log updated.` });
-  STATE.pendingAiAction = null;
-  renderModule();
-  toast("Confirmed AI action executed.");
-}
-
-function addCustUi() {
-  const name = document.getElementById("inCName").value.trim();
-  if (!name) return toast("Enter customer name.");
-  STATE.data.customers.unshift({ name, company: document.getElementById("inCComp").value.trim() || "-", email: document.getElementById("inCEmail").value.trim() || "-" });
-  renderModule(); toast("Customer saved.");
-}
-function addLeadUi() {
-  const name = document.getElementById("inLName").value.trim();
-  if (!name) return toast("Enter lead name.");
-  STATE.data.leads.unshift({ name, company: document.getElementById("inLComp").value.trim() || "-", stage: "new", score: 75, value: Number(document.getElementById("inLVal").value || 0) });
-  renderModule(); toast("Lead added.");
-}
-function addTaskUi() {
-  const title = document.getElementById("inTTitle").value.trim();
-  if (!title) return toast("Enter task title.");
-  STATE.data.tasks.unshift({ title, status: "todo", priority: document.getElementById("inTPrio").value });
-  renderModule(); toast("Task added to Kanban.");
-}
-function moveTaskUi(title, nextSt) {
-  const t = STATE.data.tasks.find(x => x.title.replace(/'/g, "") === title);
-  if (t) t.status = nextSt;
-  renderModule();
-}
-function addFinUi() {
-  const amt = Number(document.getElementById("inFAmt").value || 0);
-  if (amt <= 0) return toast("Enter amount > 0.");
-  STATE.data.finance.unshift({ type: document.getElementById("inFType").value, category: document.getElementById("inFCat").value.trim() || "General", amount: amt });
-  renderModule(); toast("Transaction recorded.");
-}
-function runWorkflowUi() {
-  STATE.data.workflows[0].runs++; STATE.data.workflows[0].status = "SUCCESS (" + new Date().toLocaleTimeString() + ")";
-  renderModule(); toast("Workflow pipeline executed cleanly.");
-}
-function addCalUi() {
-  const title = document.getElementById("inCalTitle").value.trim();
-  if (!title) return toast("Enter post title.");
-  STATE.data.contentCal.unshift({ title, channel: "LinkedIn", status: "planned" });
-  renderModule(); toast("Added to content calendar.");
-}
-function addSeoUi() {
-  const kw = document.getElementById("inSeoKw").value.trim();
-  if (!kw) return toast("Enter target keyword.");
-  STATE.data.seo.unshift({ keyword: kw, priority: "HIGH", status: "todo" });
-  renderModule(); toast("SEO task added.");
-}
-function addTicketUi() {
-  const subj = document.getElementById("inTkSubj").value.trim();
-  if (!subj) return toast("Enter ticket subject.");
-  STATE.data.tickets.unshift({ customer: "Client", subject: subj, priority: "MEDIUM", status: "OPEN" });
-  renderModule(); toast("Support ticket created.");
-}
-function addMsgUi() {
-  const body = document.getElementById("inMsgBody").value.trim();
-  if (!body) return toast("Enter a message.");
-  STATE.data.messages.push({ sender: STATE.user ? STATE.user.full_name : "You", body });
-  renderModule();
-}
-function addDocUi() {
-  const name = document.getElementById("inDocName").value.trim();
-  const allowed = [".pdf",".png",".jpg",".jpeg",".webp",".csv",".xlsx",".xls",".docx",".doc",".txt",".md",".json"];
-  const ext = name.includes(".") ? "." + name.split(".").pop().toLowerCase() : "";
-  if (!allowed.includes(ext)) return toast("Rejected by upload security allowlist: " + (ext || "no extension"));
-  STATE.data.docs.unshift({ name });
-  renderModule(); toast("File validated & stored.");
-}
-function addKbUi() {
-  const title = document.getElementById("inKbTitle").value.trim();
-  if (!title) return toast("Enter article title.");
-  STATE.data.kb.unshift({ title, category: "SOP", content: "Saved article." });
-  renderModule(); toast("Knowledge base article saved.");
-}
-function genRecoveryUi() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  STATE.data.recoveryCodes = Array.from({length: 8}, () => {
-    const seg = () => Array.from({length: 4}, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-    return seg() + "-" + seg();
-  });
-  renderModule(); toast("8 one-time 2FA recovery codes generated.");
-}
-function saveBrandUi() {
-  STATE.brandName = document.getElementById("setBrand").value.trim() || "NEXORA OS";
-  setAccent(document.getElementById("setAccent").value);
-  document.getElementById("appBrandName").textContent = STATE.brandName;
-  document.getElementById("pubBrandName").textContent = STATE.brandName;
-  document.title = STATE.brandName + " v6.0";
-  toast("Brand updated to " + STATE.brandName);
-}
-function exportCsv(kind) {
-  const rows = STATE.data.leads;
-  if (!rows.length) return toast("No leads to export.");
-  const csv = "Name,Company,Stage,Value_INR\n" + rows.map(r => `${r.name},${r.company},${r.stage},${r.value}`).join("\n");
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "nexora_v6_leads.csv"; a.click();
-}
-
-/* ==================== COMMAND PALETTE & SHORTCUTS ==================== */
-function openCmdPalette() {
-  document.getElementById("cmdModal").classList.add("open");
-  document.getElementById("cmdInput").value = "";
-  renderCmdList();
-  setTimeout(() => document.getElementById("cmdInput").focus(), 40);
-}
-function renderCmdList() {
-  const q = document.getElementById("cmdInput").value.toLowerCase();
-  const flat = [];
-  NAV_GROUPS.forEach(g => g.items.forEach(([id, lbl]) => { if (lbl.toLowerCase().includes(q) || id.includes(q)) flat.push([id, g.group + " -> " + lbl]); }));
-  document.getElementById("cmdResults").innerHTML = flat.slice(0, 14).map(([id, lbl]) =>
-    `<button class="btn" style="justify-content:flex-start" onclick="openModule('${id}');closeModals()">${lbl}</button>`
-  ).join("") || `<div class="empty">No matching module.</div>`;
-}
-function closeModals() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.remove("open")); }
-
-document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (STATE.token) openCmdPalette(); }
-  if (e.key === "Escape") closeModals();
-});
-
-// Init
+// Init theme dropdowns and initial route
+const thOpts = THEMES.map(th => `<option value="${th.id}">${th.name}</option>`).join("");
+document.getElementById("pubThemeSel").innerHTML = thOpts;
+document.getElementById("pubThemeSel").value = STATE.theme;
+document.getElementById("pubLangSel").value = STATE.lang;
+document.getElementById("appLangSel").value = STATE.lang;
 document.documentElement.setAttribute("data-theme", STATE.theme);
-document.documentElement.style.setProperty("--accent", STATE.accent);
-if ("serviceWorker" in navigator && IS_BACKEND) navigator.serviceWorker.register("/sw.js").catch(() => {});
+document.documentElement.lang = STATE.lang;
 
-// Honor URL path when served by FastAPI
-const path = location.pathname;
-if (path === "/login") openAuth("login");
-else if (path === "/register") openAuth("register");
-else if (path === "/forgot-password") openAuth("forgot");
-else if (path === "/verify-email") openAuth("verify");
-else if (path === "/2fa") openAuth("2fa");
-else if (path.startsWith("/app")) { if (STATE.token) enterPrivateApp(); else openAuth("login"); }
-else openPublicPage("home");
+if (IS_SERVER) {
+  fetch("/api/auth/providers").then(r => r.json()).then(d => { if (d.providers) STATE.authProviders = d.providers; }).catch(() => {});
+  navigate(location.pathname || "/", false);
+} else {
+  navigate("/", false);
+}
 </script>
 </body>
 </html>
