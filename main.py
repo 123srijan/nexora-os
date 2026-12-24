@@ -11,6 +11,107 @@ import auth_providers
 import email_service
 import billing
 import storage as storage_mod
+import import_service
+import logging
+import threading
+from decimal import Decimal, ROUND_HALF_UP
+
+_API_LOGGER = logging.getLogger("nexora.api")
+_CRM_EMAIL_LOCK = threading.Lock()
+
+
+def _d2(val) -> Decimal:
+    try:
+        return Decimal(str(val if val is not None else 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except Exception:
+        return Decimal("0.00")
+
+
+def _norm_email(val: str | None) -> str:
+    return (val or "").strip().lower()
+
+
+def _extract_lead_email(contact: str | None) -> str:
+    c = (contact or "").strip()
+    return c.lower() if "@" in c else ""
+
+
+def _compute_workspace_finance_metrics(conn, org_id: int, start_date: str | None = None, end_date: str | None = None) -> dict:
+    """Single source of truth for Dashboard & Finance using safe Decimal math."""
+    fr_sql = "SELECT record_type, amount, tax_amount, record_date FROM financial_records WHERE org_id = ?"
+    fr_params: list = [org_id]
+    if start_date:
+        fr_sql += " AND record_date >= ?"
+        fr_params.append(start_date[:10])
+    if end_date:
+        fr_sql += " AND record_date <= ?"
+        fr_params.append(end_date[:10])
+    fr_rows = conn.execute(fr_sql, fr_params).fetchall()
+
+    rec_income = Decimal("0.00")
+    rec_expenses = Decimal("0.00")
+    tax_total = Decimal("0.00")
+    for r in fr_rows:
+        amt = _d2(r["amount"])
+        tx = _d2(r["tax_amount"])
+        tax_total += tx
+        if str(r["record_type"]).upper() == "INCOME":
+            rec_income += amt
+        elif str(r["record_type"]).upper() == "EXPENSE":
+            rec_expenses += amt
+    net_pnl = (rec_income - rec_expenses).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    inv_sql = "SELECT status, amount, due_date FROM invoices WHERE org_id = ?"
+    inv_params: list = [org_id]
+    if start_date:
+        inv_sql += " AND due_date >= ?"
+        inv_params.append(start_date[:10])
+    if end_date:
+        inv_sql += " AND due_date <= ?"
+        inv_params.append(end_date[:10])
+    inv_rows = conn.execute(inv_sql, inv_params).fetchall()
+
+    today_iso = date.today().isoformat()
+    open_inv_amt = Decimal("0.00")
+    open_inv_cnt = 0
+    overdue_inv_cnt = 0
+    for r in inv_rows:
+        st = str(r["status"]).upper()
+        if st in ("PENDING", "OVERDUE"):
+            open_inv_amt += _d2(r["amount"])
+            open_inv_cnt += 1
+        if st not in ("PAID", "CANCELLED") and str(r["due_date"] or "") < today_iso:
+            overdue_inv_cnt += 1
+
+    lead_rows = conn.execute(
+        "SELECT est_value FROM leads WHERE org_id = ? AND status NOT IN ('WON', 'LOST')",
+        (org_id,),
+    ).fetchall()
+    pipeline_val = sum((_d2(r["est_value"]) for r in lead_rows), Decimal("0.00"))
+    open_inv_and_pipeline = (open_inv_amt + pipeline_val).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    sub_rows = conn.execute("SELECT mrr FROM subscriptions WHERE org_id = ? AND status = 'ACTIVE'", (org_id,)).fetchall()
+    sub_mrr = sum((_d2(r["mrr"]) for r in sub_rows), Decimal("0.00"))
+
+    # Payment-provider-verified collections are strictly 0.0 while live payments are disabled.
+    # Never derive provider-verified collections from manual bookkeeping entries or manual invoice status.
+    provider_verified = Decimal("0.00")
+
+    return {
+        "recorded_income": float(rec_income),
+        "recorded_expenses": float(rec_expenses),
+        "net_recorded_pnl": float(net_pnl),
+        "open_invoices_count": open_inv_cnt,
+        "open_invoices_amount": float(open_inv_amt),
+        "overdue_invoices_count": overdue_inv_cnt,
+        "sales_pipeline_value": float(pipeline_val),
+        "open_invoices_and_pipeline": float(open_inv_and_pipeline),
+        "provider_verified_collections": float(provider_verified),
+        "total_tax_recorded": float(tax_total),
+        "subscription_mrr": float(sub_mrr),
+        "live_payment_transfers_enabled": False,
+        "date_range": {"start_date": start_date or "", "end_date": end_date or ""},
+    }
 from fastapi import WebSocket, WebSocketDisconnect
 from pathlib import Path
 import security
@@ -110,6 +211,26 @@ async def security_headers_and_rate_limit(request: Request, call_next):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
+
+
+@app.exception_handler(Exception)
+async def sanitized_unhandled_exception_handler(request: Request, exc: Exception):
+    req_id = secrets.token_hex(6)
+    _API_LOGGER.error(
+        "Unhandled API error request_id=%s method=%s path=%s err_type=%s",
+        req_id,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "An internal error occurred while loading this section. Please retry.",
+            "request_id": req_id,
+        },
+        headers={"X-Request-Id": req_id},
+    )
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -496,41 +617,51 @@ def me(user: dict = Depends(get_current_user)):
 
 # ── 2. Central Command Dashboard (100% Live Database Records) ─────────────────
 @app.get("/api/dashboard/summary")
-def dashboard_summary(user: dict = Depends(require_perm("dashboard:read"))):
+def dashboard_summary(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    user: dict = Depends(require_perm("dashboard:read")),
+):
     oid = user["org_id"]
-    today_iso = date.today().isoformat()
     conn = get_conn()
     try:
-        total_customers = conn.execute("SELECT COUNT(*) FROM customers WHERE org_id = ?", (oid,)).fetchone()[0]
-        total_leads = conn.execute("SELECT COUNT(*) FROM leads WHERE org_id = ?", (oid,)).fetchone()[0]
-        new_enquiries = conn.execute("SELECT COUNT(*) FROM leads WHERE org_id = ? AND status = 'NEW'", (oid,)).fetchone()[0]
-        active_projects = conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status != 'COMPLETED'", (oid,)).fetchone()[0]
-        completed_projects = conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status = 'COMPLETED'", (oid,)).fetchone()[0]
-        revenue = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'INCOME'", (oid,)).fetchone()[0]
-        expenses = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'EXPENSE'", (oid,)).fetchone()[0]
-        pending_invoices = conn.execute("SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM invoices WHERE org_id = ? AND status IN ('PENDING','OVERDUE')", (oid,)).fetchone()
-        sub_mrr = conn.execute("SELECT COALESCE(SUM(mrr), 0) FROM subscriptions WHERE org_id = ? AND status = 'ACTIVE'", (oid,)).fetchone()[0]
+        total_customers = int(conn.execute("SELECT COUNT(*) AS cnt FROM customers WHERE org_id = ?", (oid,)).fetchone()["cnt"])
+        total_leads = int(conn.execute("SELECT COUNT(*) AS cnt FROM leads WHERE org_id = ?", (oid,)).fetchone()["cnt"])
+        new_enquiries = int(conn.execute("SELECT COUNT(*) AS cnt FROM leads WHERE org_id = ? AND status = 'NEW'", (oid,)).fetchone()["cnt"])
+        active_projects = int(conn.execute("SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ? AND status != 'COMPLETED'", (oid,)).fetchone()["cnt"])
+        completed_projects = int(conn.execute("SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ? AND status = 'COMPLETED'", (oid,)).fetchone()["cnt"])
+        fin = _compute_workspace_finance_metrics(conn, oid, start_date=start_date, end_date=end_date)
         upcoming_tasks = [dict(r) for r in conn.execute("SELECT * FROM tasks WHERE org_id = ? AND status != 'DONE' ORDER BY due_date ASC LIMIT 6", (oid,)).fetchall()]
         recent_activities = [dict(r) for r in conn.execute("SELECT * FROM audit_logs WHERE org_id = ? ORDER BY id DESC LIMIT 8", (oid,)).fetchall()]
         unread_alerts = [dict(r) for r in conn.execute("SELECT * FROM notifications WHERE org_id = ? AND is_read = 0 ORDER BY id DESC LIMIT 6", (oid,)).fetchall()]
-        overdue_inv = conn.execute("SELECT COUNT(*) FROM invoices WHERE org_id = ? AND status != 'PAID' AND status != 'CANCELLED' AND due_date < ?", (oid, today_iso)).fetchone()[0]
         return {
+            "currency": user.get("currency", "INR"),
             "total_customers": total_customers,
             "total_leads": total_leads,
             "new_enquiries": new_enquiries,
             "active_projects": active_projects,
             "completed_projects": completed_projects,
-            "revenue": round(float(revenue), 2),
-            "expenses": round(float(expenses), 2),
-            "net_profit": round(float(revenue) - float(expenses), 2),
-            "pending_invoices_count": pending_invoices[0],
-            "pending_invoices_amount": round(float(pending_invoices[1]), 2),
-            "overdue_invoices_count": overdue_inv,
-            "subscription_mrr": round(float(sub_mrr), 2),
+            # Legacy keys preserved for backward compatibility
+            "revenue": fin["recorded_income"],
+            "expenses": fin["recorded_expenses"],
+            "net_profit": fin["net_recorded_pnl"],
+            "pending_invoices_count": fin["open_invoices_count"],
+            "pending_invoices_amount": fin["open_invoices_amount"],
+            "overdue_invoices_count": fin["overdue_invoices_count"],
+            "subscription_mrr": fin["subscription_mrr"],
+            # Explicit v6.4 separated financial metrics (exact parity with /api/finance/pnl)
+            "recorded_income": fin["recorded_income"],
+            "recorded_expenses": fin["recorded_expenses"],
+            "net_recorded_pnl": fin["net_recorded_pnl"],
+            "sales_pipeline_value": fin["sales_pipeline_value"],
+            "open_invoices_and_pipeline": fin["open_invoices_and_pipeline"],
+            "provider_verified_collections": fin["provider_verified_collections"],
+            "live_payment_transfers_enabled": False,
+            "date_range": fin["date_range"],
             "upcoming_tasks": upcoming_tasks,
             "recent_activities": recent_activities,
             "business_alerts": unread_alerts,
-            "hypothetical_forecast_note": "Any forward projection is strictly a hypothetical model based on current MRR and open pipeline.",
+            "hypothetical_forecast_note": "Recorded bookkeeping totals are separated from open invoices/pipeline and payment-provider-verified collections.",
         }
     finally:
         conn.close()
@@ -602,10 +733,10 @@ def ai_command(payload: AICommandRequest, user: dict = Depends(require_perm("ai:
             }
 
         # Default: real business performance summary from DB
-        leads_c = conn.execute("SELECT COUNT(*) FROM leads WHERE org_id = ?", (oid,)).fetchone()[0]
-        cust_c = conn.execute("SELECT COUNT(*) FROM customers WHERE org_id = ?", (oid,)).fetchone()[0]
-        proj_c = conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status != 'COMPLETED'", (oid,)).fetchone()[0]
-        open_t = conn.execute("SELECT COUNT(*) FROM tasks WHERE org_id = ? AND status != 'DONE'", (oid,)).fetchone()[0]
+        leads_c = int(conn.execute("SELECT COUNT(*) AS cnt FROM leads WHERE org_id = ?", (oid,)).fetchone()["cnt"])
+        cust_c = int(conn.execute("SELECT COUNT(*) AS cnt FROM customers WHERE org_id = ?", (oid,)).fetchone()["cnt"])
+        proj_c = int(conn.execute("SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ? AND status != 'COMPLETED'", (oid,)).fetchone()["cnt"])
+        open_t = int(conn.execute("SELECT COUNT(*) AS cnt FROM tasks WHERE org_id = ? AND status != 'DONE'", (oid,)).fetchone()["cnt"])
         return {
             "engine": engine,
             "intent": "business_summary",
@@ -617,20 +748,98 @@ def ai_command(payload: AICommandRequest, user: dict = Depends(require_perm("ai:
 
 
 # ── 4. CRM Module ─────────────────────────────────────────────────────────────
+class CustomerUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2)
+    company: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    category: Optional[str] = None
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+
 @app.post("/api/customers", status_code=201)
 def create_customer(payload: CustomerCreate, user: dict = Depends(require_perm("crm:write"))):
-    conn = get_conn()
-    try:
-        cur = conn.execute(
-            "INSERT INTO customers (org_id, name, company, email, phone, category, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (user["org_id"], sanitize_text(payload.name), sanitize_text(payload.company), sanitize_text(payload.email), sanitize_text(payload.phone), sanitize_text(payload.category), sanitize_text(payload.notes), utc_now()),
-        )
-        push_notification(conn, user["org_id"], "CRM", f"New customer added: {payload.name}")
-        write_audit(conn, user["org_id"], user["email"], "CUSTOMER_CREATED", payload.name)
-        conn.commit()
-        return dict(conn.execute("SELECT * FROM customers WHERE id = ?", (cur.lastrowid,)).fetchone())
-    finally:
-        conn.close()
+    oid = user["org_id"]
+    clean_email = sanitize_text(payload.email).strip()
+    email_norm = _norm_email(clean_email)
+    with _CRM_EMAIL_LOCK:
+        conn = get_conn()
+        try:
+            cross_warning = None
+            if email_norm:
+                dup = conn.execute(
+                    "SELECT id FROM customers WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(email)) = ?) LIMIT 1",
+                    (oid, email_norm, email_norm),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(status_code=409, detail="This email already exists in this workspace.")
+                lead_match = conn.execute(
+                    "SELECT id, name FROM leads WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(contact)) = ?) LIMIT 1",
+                    (oid, email_norm, email_norm),
+                ).fetchone()
+                if lead_match:
+                    cross_warning = f"Note: {clean_email} also matches lead #{lead_match['id']} ({lead_match['name']}). You can convert or link that lead in CRM."
+            cur = conn.execute(
+                "INSERT INTO customers (org_id, name, company, email, email_normalized, phone, category, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (oid, sanitize_text(payload.name), sanitize_text(payload.company), clean_email, email_norm, sanitize_text(payload.phone), sanitize_text(payload.category), sanitize_text(payload.notes), utc_now()),
+            )
+            push_notification(conn, oid, "CRM", f"New customer added: {payload.name}")
+            write_audit(conn, oid, user["email"], "CUSTOMER_CREATED", f"{payload.name} ({clean_email})")
+            conn.commit()
+            res = dict(conn.execute("SELECT * FROM customers WHERE id = ?", (cur.lastrowid,)).fetchone())
+            if cross_warning:
+                res["cross_type_warning"] = cross_warning
+            return res
+        finally:
+            conn.close()
+
+
+@app.patch("/api/customers/{customer_id}")
+def update_customer(customer_id: int, payload: CustomerUpdate, user: dict = Depends(require_perm("crm:write"))):
+    oid = user["org_id"]
+    with _CRM_EMAIL_LOCK:
+        conn = get_conn()
+        try:
+            row = conn.execute("SELECT * FROM customers WHERE id = ? AND org_id = ?", (customer_id, oid)).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Customer not found")
+            new_name = sanitize_text(payload.name) if payload.name is not None else row["name"]
+            new_company = sanitize_text(payload.company) if payload.company is not None else row["company"]
+            new_email = sanitize_text(payload.email).strip() if payload.email is not None else row["email"]
+            new_email_norm = _norm_email(new_email)
+            new_phone = sanitize_text(payload.phone) if payload.phone is not None else row["phone"]
+            new_cat = sanitize_text(payload.category) if payload.category is not None else row["category"]
+            new_status = sanitize_text(payload.status).upper() if payload.status is not None else row["status"]
+            new_notes = sanitize_text(payload.notes) if payload.notes is not None else row["notes"]
+
+            cross_warning = None
+            if new_email_norm:
+                dup = conn.execute(
+                    "SELECT id FROM customers WHERE org_id = ? AND id != ? AND (email_normalized = ? OR LOWER(TRIM(email)) = ?) LIMIT 1",
+                    (oid, customer_id, new_email_norm, new_email_norm),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(status_code=409, detail="This email already exists in this workspace.")
+                lead_match = conn.execute(
+                    "SELECT id, name FROM leads WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(contact)) = ?) LIMIT 1",
+                    (oid, new_email_norm, new_email_norm),
+                ).fetchone()
+                if lead_match:
+                    cross_warning = f"Note: {new_email} also matches lead #{lead_match['id']} ({lead_match['name']})."
+
+            conn.execute(
+                "UPDATE customers SET name = ?, company = ?, email = ?, email_normalized = ?, phone = ?, category = ?, status = ?, notes = ? WHERE id = ? AND org_id = ?",
+                (new_name, new_company, new_email, new_email_norm, new_phone, new_cat, new_status, new_notes, customer_id, oid),
+            )
+            write_audit(conn, oid, user["email"], "CUSTOMER_UPDATED", f"customer:{customer_id} ({new_name})")
+            conn.commit()
+            res = dict(conn.execute("SELECT * FROM customers WHERE id = ?", (customer_id,)).fetchone())
+            if cross_warning:
+                res["cross_type_warning"] = cross_warning
+            return res
+        finally:
+            conn.close()
 
 
 @app.get("/api/customers")
@@ -706,19 +915,40 @@ def public_enquiry(org_slug: str, payload: LeadCreate):
 
 @app.post("/api/leads", status_code=201)
 def create_lead(payload: LeadCreate, user: dict = Depends(require_perm("leads:write"))):
+    oid = user["org_id"]
+    clean_contact = sanitize_text(payload.contact).strip()
+    email_norm = _extract_lead_email(clean_contact)
     score, tier, draft = qualify_lead(payload.name, payload.message, payload.est_value)
-    conn = get_conn()
-    try:
-        cur = conn.execute(
-            "INSERT INTO leads (org_id, name, company, contact, source, message, score, tier, status, assigned_to, est_value, followup_at, ai_draft, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?)",
-            (user["org_id"], sanitize_text(payload.name), sanitize_text(payload.company), sanitize_text(payload.contact), sanitize_text(payload.source), sanitize_text(payload.message), score, tier, sanitize_text(payload.assigned_to), payload.est_value, sanitize_text(payload.followup_at), draft, utc_now()),
-        )
-        push_notification(conn, user["org_id"], "LEAD", f"New {tier} lead: {payload.name} (Score {score})")
-        write_audit(conn, user["org_id"], user["email"], "LEAD_CREATED", f"{payload.name} ({tier})")
-        conn.commit()
-        return dict(conn.execute("SELECT * FROM leads WHERE id = ?", (cur.lastrowid,)).fetchone())
-    finally:
-        conn.close()
+    with _CRM_EMAIL_LOCK:
+        conn = get_conn()
+        try:
+            cross_warning = None
+            if email_norm:
+                dup = conn.execute(
+                    "SELECT id FROM leads WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(contact)) = ?) LIMIT 1",
+                    (oid, email_norm, email_norm),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(status_code=409, detail="This email already exists in this workspace.")
+                cust_match = conn.execute(
+                    "SELECT id, name FROM customers WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(email)) = ?) LIMIT 1",
+                    (oid, email_norm, email_norm),
+                ).fetchone()
+                if cust_match:
+                    cross_warning = f"Note: {clean_contact} already belongs to customer #{cust_match['id']} ({cust_match['name']})."
+            cur = conn.execute(
+                "INSERT INTO leads (org_id, name, company, contact, email_normalized, source, message, score, tier, status, assigned_to, est_value, followup_at, ai_draft, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?)",
+                (oid, sanitize_text(payload.name), sanitize_text(payload.company), clean_contact, email_norm, sanitize_text(payload.source), sanitize_text(payload.message), score, tier, sanitize_text(payload.assigned_to), payload.est_value, sanitize_text(payload.followup_at), draft, utc_now()),
+            )
+            push_notification(conn, oid, "LEAD", f"New {tier} lead: {payload.name} (Score {score})")
+            write_audit(conn, oid, user["email"], "LEAD_CREATED", f"{payload.name} ({tier})")
+            conn.commit()
+            res = dict(conn.execute("SELECT * FROM leads WHERE id = ?", (cur.lastrowid,)).fetchone())
+            if cross_warning:
+                res["cross_type_warning"] = cross_warning
+            return res
+        finally:
+            conn.close()
 
 
 @app.get("/api/leads")
@@ -956,23 +1186,81 @@ def create_finance_record(payload: FinanceRecordCreate, user: dict = Depends(req
 
 
 @app.get("/api/finance/pnl")
-def finance_pnl(user: dict = Depends(require_perm("finance:read"))):
+def finance_pnl(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    record_type: Optional[str] = None,
+    category: Optional[str] = None,
+    user: dict = Depends(require_perm("finance:read")),
+):
     oid = user["org_id"]
     conn = get_conn()
     try:
-        records = [dict(r) for r in conn.execute("SELECT * FROM financial_records WHERE org_id = ? ORDER BY record_date DESC, id DESC", (oid,)).fetchall()]
-        income = sum(float(r["amount"]) for r in records if r["record_type"] == "INCOME")
-        expenses = sum(float(r["amount"]) for r in records if r["record_type"] == "EXPENSE")
-        tax_total = sum(float(r["tax_amount"]) for r in records)
+        fin = _compute_workspace_finance_metrics(conn, oid, start_date=start_date, end_date=end_date)
+        sql = "SELECT * FROM financial_records WHERE org_id = ?"
+        params: list = [oid]
+        if start_date:
+            sql += " AND record_date >= ?"
+            params.append(start_date[:10])
+        if end_date:
+            sql += " AND record_date <= ?"
+            params.append(end_date[:10])
+        if record_type and record_type.upper() in ("INCOME", "EXPENSE"):
+            sql += " AND record_type = ?"
+            params.append(record_type.upper())
+        if category:
+            sql += " AND LOWER(category) LIKE ?"
+            params.append(f"%{category.strip().lower()}%")
+        sql += " ORDER BY record_date DESC, id DESC"
+        records = [dict(r) for r in conn.execute(sql, params).fetchall()]
         return {
-            "currency": user["currency"],
-            "total_income": round(income, 2),
-            "total_expenses": round(expenses, 2),
-            "net_profit": round(income - expenses, 2),
-            "total_tax_recorded": round(tax_total, 2),
+            "currency": user.get("currency", "INR"),
+            "total_income": fin["recorded_income"],
+            "total_expenses": fin["recorded_expenses"],
+            "net_profit": fin["net_recorded_pnl"],
+            "recorded_income": fin["recorded_income"],
+            "recorded_expenses": fin["recorded_expenses"],
+            "net_recorded_pnl": fin["net_recorded_pnl"],
+            "open_invoices_count": fin["open_invoices_count"],
+            "open_invoices_amount": fin["open_invoices_amount"],
+            "sales_pipeline_value": fin["sales_pipeline_value"],
+            "open_invoices_and_pipeline": fin["open_invoices_and_pipeline"],
+            "provider_verified_collections": fin["provider_verified_collections"],
+            "total_tax_recorded": fin["total_tax_recorded"],
+            "subscription_mrr": fin["subscription_mrr"],
             "live_payment_transfers_enabled": False,
+            "date_range": fin["date_range"],
             "records": records,
         }
+    finally:
+        conn.close()
+
+
+@app.get("/api/finance/export")
+def export_finance_csv(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    user: dict = Depends(require_perm("finance:read")),
+):
+    conn = get_conn()
+    try:
+        sql = "SELECT id, record_type, category, amount, tax_amount, description, record_date, created_at FROM financial_records WHERE org_id = ?"
+        params: list = [user["org_id"]]
+        if start_date:
+            sql += " AND record_date >= ?"
+            params.append(start_date[:10])
+        if end_date:
+            sql += " AND record_date <= ?"
+            params.append(end_date[:10])
+        sql += " ORDER BY record_date DESC, id DESC"
+        rows = conn.execute(sql, params).fetchall()
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "record_type", "category", "amount", "tax_amount", "description", "record_date", "created_at"])
+        for r in rows:
+            w.writerow([r["id"], r["record_type"], r["category"], r["amount"], r["tax_amount"], r["description"], r["record_date"], r["created_at"]])
+        buf.seek(0)
+        return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=nexora_finance_ledger.csv"})
     finally:
         conn.close()
 
@@ -981,7 +1269,7 @@ def finance_pnl(user: dict = Depends(require_perm("finance:read"))):
 def create_invoice(payload: InvoiceCreate, user: dict = Depends(require_perm("finance:write"))):
     conn = get_conn()
     try:
-        cnt = conn.execute("SELECT COUNT(*) FROM invoices WHERE org_id = ?", (user["org_id"],)).fetchone()[0] + 1
+        cnt = int(conn.execute("SELECT COUNT(*) AS cnt FROM invoices WHERE org_id = ?", (user["org_id"],)).fetchone()["cnt"]) + 1
         inv_no = f"INV-{date.today().year}-{cnt:04d}"
         cur = conn.execute(
             "INSERT INTO invoices (org_id, invoice_number, customer_id, customer_name, amount, tax_amount, status, due_date, created_at) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)",
@@ -1122,12 +1410,13 @@ def analytics_full(user: dict = Depends(require_perm("analytics:read"))):
             if l["status"] == "WON":
                 won += 1
         conv_rate = round((won / len(leads)) * 100, 1) if leads else 0.0
-        rev = float(conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'INCOME'", (oid,)).fetchone()[0])
-        exp = float(conn.execute("SELECT COALESCE(SUM(amount), 0) FROM financial_records WHERE org_id = ? AND record_type = 'EXPENSE'", (oid,)).fetchone()[0])
-        mrr = float(conn.execute("SELECT COALESCE(SUM(mrr), 0) FROM subscriptions WHERE org_id = ? AND status = 'ACTIVE'", (oid,)).fetchone()[0])
-        camp_leads = int(conn.execute("SELECT COALESCE(SUM(leads_generated), 0) FROM campaigns WHERE org_id = ?", (oid,)).fetchone()[0])
-        proj_done = int(conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ? AND status = 'COMPLETED'", (oid,)).fetchone()[0])
-        proj_all = int(conn.execute("SELECT COUNT(*) FROM projects WHERE org_id = ?", (oid,)).fetchone()[0])
+        fin = _compute_workspace_finance_metrics(conn, oid)
+        rev = fin["recorded_income"]
+        exp = fin["recorded_expenses"]
+        mrr = fin["subscription_mrr"]
+        camp_leads = int(conn.execute("SELECT COALESCE(SUM(leads_generated), 0) AS cnt FROM campaigns WHERE org_id = ?", (oid,)).fetchone()["cnt"])
+        proj_done = int(conn.execute("SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ? AND status = 'COMPLETED'", (oid,)).fetchone()["cnt"])
+        proj_all = int(conn.execute("SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ?", (oid,)).fetchone()["cnt"])
         return {
             "lead_conversion_pct": conv_rate,
             "leads_by_tier": by_tier,
@@ -1311,7 +1600,7 @@ class TicketUpdateV4(BaseModel):
 def create_support_ticket(payload: TicketCreateV4, user: dict = Depends(require_perm("support:write"))):
     conn = get_conn()
     try:
-        cnt = conn.execute("SELECT COUNT(*) FROM support_tickets WHERE org_id = ?", (user["org_id"],)).fetchone()[0] + 1
+        cnt = int(conn.execute("SELECT COUNT(*) AS cnt FROM support_tickets WHERE org_id = ?", (user["org_id"],)).fetchone()["cnt"]) + 1
         tno = f"TKT-{cnt:04d}"
         ai_sug = f"Suggested reply to {payload.customer_name}: Thank you for reporting '{payload.subject}'. Our team has logged ticket {tno} ({payload.priority} priority) and will share an update shortly."
         cur = conn.execute(
@@ -1343,10 +1632,28 @@ def update_support_ticket(ticket_id: int, payload: TicketUpdateV4, user: dict = 
         row = conn.execute("SELECT * FROM support_tickets WHERE id = ? AND org_id = ?", (ticket_id, user["org_id"])).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Ticket not found")
+        new_status = payload.status or row["status"]
+        new_priority = payload.priority or row["priority"]
+        new_assignee = sanitize_text(payload.assignee_email) if payload.assignee_email is not None else row["assignee_email"]
         conn.execute(
             "UPDATE support_tickets SET status = ?, priority = ?, assignee_email = ? WHERE id = ? AND org_id = ?",
-            (payload.status or row["status"], payload.priority or row["priority"], sanitize_text(payload.assignee_email) if payload.assignee_email is not None else row["assignee_email"], ticket_id, user["org_id"]),
+            (new_status, new_priority, new_assignee, ticket_id, user["org_id"]),
         )
+        changes = []
+        if new_status != row["status"]:
+            changes.append(f"Status: {row['status']} -> {new_status}")
+        if new_priority != row["priority"]:
+            changes.append(f"Priority: {row['priority']} -> {new_priority}")
+        if new_assignee != row["assignee_email"]:
+            changes.append(f"Assignee: {row['assignee_email'] or 'Unassigned'} -> {new_assignee or 'Unassigned'}")
+        if changes:
+            summary_txt = "; ".join(changes)
+            conn.execute(
+                "INSERT INTO ticket_replies (org_id, ticket_id, author_email, reply_type, body, created_at) VALUES (?, ?, ?, 'status_change', ?, ?)",
+                (user["org_id"], ticket_id, user["email"], summary_txt, utc_now()),
+            )
+            push_notification(conn, user["org_id"], "SUPPORT", f"Ticket {row['ticket_number']} updated: {summary_txt}")
+            write_audit(conn, user["org_id"], user["email"], "TICKET_UPDATED", f"{row['ticket_number']}: {summary_txt}")
         conn.commit()
         return dict(conn.execute("SELECT * FROM support_tickets WHERE id = ?", (ticket_id,)).fetchone())
     finally:
@@ -3395,3 +3702,463 @@ def accept_team_invitation(payload: TeamInvitationAcceptReq, request: Request):
     )
     _set_session_cookie(resp, token, request, max_age=7200)
     return resp
+
+
+# ── 24. NEXORA OS v6.4 — CRM Duplicate Review, Owner-Confirmed Merge & Lead Conversion ──
+class CustomerMergeRequest(BaseModel):
+    keep_customer_id: int
+    merge_customer_id: int
+    confirm_merge: bool = False
+
+
+class TicketReplyCreate(BaseModel):
+    body: str = Field(..., min_length=1, max_length=4000)
+
+
+class ImportConfirmRequest(BaseModel):
+    confirm: bool = False
+    rows: Optional[list[dict[str, Any]]] = None
+
+
+@app.get("/api/crm/duplicates")
+def list_crm_duplicates(user: dict = Depends(require_perm("crm:read"))):
+    """Inspect existing duplicate customer emails and cross-type customer/lead email matches without mutating data."""
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        custs = [dict(r) for r in conn.execute("SELECT * FROM customers WHERE org_id = ? ORDER BY id ASC", (oid,)).fetchall()]
+        leads = [dict(r) for r in conn.execute("SELECT * FROM leads WHERE org_id = ? ORDER BY id ASC", (oid,)).fetchall()]
+
+        by_email: dict[str, list[dict]] = {}
+        for c in custs:
+            em = _norm_email(c.get("email_normalized") or c.get("email"))
+            if em:
+                by_email.setdefault(em, []).append(c)
+        dup_groups = [
+            {"email": em, "count": len(items), "customers": items}
+            for em, items in by_email.items()
+            if len(items) > 1
+        ]
+
+        lead_by_email: dict[str, list[dict]] = {}
+        for l in leads:
+            em = _norm_email(l.get("email_normalized") or _extract_lead_email(l.get("contact")))
+            if em:
+                lead_by_email.setdefault(em, []).append(l)
+        cross_matches = []
+        for em, l_items in lead_by_email.items():
+            if em in by_email:
+                cross_matches.append({
+                    "email": em,
+                    "customers": by_email[em],
+                    "leads": l_items,
+                })
+        return {
+            "duplicate_customer_groups": dup_groups,
+            "duplicate_group_count": len(dup_groups),
+            "cross_type_matches": cross_matches,
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/crm/customers/merge")
+def merge_duplicate_customers(payload: CustomerMergeRequest, user: dict = Depends(require_perm("crm:write"))):
+    """Safely merge two customer records in the same workspace after explicit owner/admin confirmation."""
+    if user.get("role") not in ("owner", "admin"):
+        raise HTTPException(status_code=403, detail="Only workspace owners or admins can merge duplicate customers.")
+    if not payload.confirm_merge:
+        raise HTTPException(status_code=400, detail="Explicit confirmation (confirm_merge=true) is required to merge customers.")
+    if payload.keep_customer_id == payload.merge_customer_id:
+        raise HTTPException(status_code=400, detail="keep_customer_id and merge_customer_id must be different.")
+
+    oid = user["org_id"]
+    with _CRM_EMAIL_LOCK:
+        conn = get_conn()
+        try:
+            keep = conn.execute("SELECT * FROM customers WHERE id = ? AND org_id = ?", (payload.keep_customer_id, oid)).fetchone()
+            dup = conn.execute("SELECT * FROM customers WHERE id = ? AND org_id = ?", (payload.merge_customer_id, oid)).fetchone()
+            if not keep or not dup:
+                raise HTTPException(status_code=404, detail="One or both customer records were not found in this workspace.")
+
+            merged_company = keep["company"] or dup["company"]
+            merged_phone = keep["phone"] or dup["phone"]
+            merged_email = keep["email"] or dup["email"]
+            merged_email_norm = _norm_email(merged_email)
+            notes_parts = [p for p in [keep["notes"], f"[Merged from customer #{dup['id']} ({dup['name']}): {dup['notes']}]" if dup["notes"] else f"[Merged duplicate customer #{dup['id']} ({dup['name']})]"] if p]
+            merged_notes = "\n".join(notes_parts)[:4000]
+
+            conn.execute(
+                "UPDATE customers SET company = ?, phone = ?, email = ?, email_normalized = ?, notes = ? WHERE id = ? AND org_id = ?",
+                (merged_company, merged_phone, merged_email, merged_email_norm, merged_notes, keep["id"], oid),
+            )
+
+            # Reassign related records so no history, invoices, communications, projects, or documents are lost
+            reassigned = {}
+            for tbl in ("communications", "invoices", "projects", "subscriptions", "documents"):
+                cur = conn.execute(
+                    f"UPDATE {tbl} SET customer_id = ? WHERE customer_id = ? AND org_id = ?",
+                    (keep["id"], dup["id"], oid),
+                )
+                reassigned[tbl] = cur.rowcount
+
+            details = {
+                "kept_name": keep["name"],
+                "merged_name": dup["name"],
+                "merged_email": dup["email"],
+                "reassigned": reassigned,
+            }
+            conn.execute(
+                "INSERT INTO customer_merge_history (org_id, kept_customer_id, merged_customer_id, merged_by, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (oid, keep["id"], dup["id"], user["email"], json.dumps(details), utc_now()),
+            )
+            conn.execute("DELETE FROM customers WHERE id = ? AND org_id = ?", (dup["id"], oid))
+            write_audit(conn, oid, user["email"], "CUSTOMERS_MERGED", f"Kept #{keep['id']}, merged #{dup['id']} ({dup['email']})")
+            conn.commit()
+            kept_row = dict(conn.execute("SELECT * FROM customers WHERE id = ?", (keep["id"],)).fetchone())
+            return {"status": "merged", "kept_customer": kept_row, "reassigned": reassigned}
+        except HTTPException:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+
+@app.post("/api/leads/{lead_id}/convert-to-customer")
+def convert_lead_to_customer(lead_id: int, user: dict = Depends(require_perm("crm:write"))):
+    """Safely convert a lead to a customer, or link to an existing customer if the email already exists."""
+    oid = user["org_id"]
+    with _CRM_EMAIL_LOCK:
+        conn = get_conn()
+        try:
+            lead = conn.execute("SELECT * FROM leads WHERE id = ? AND org_id = ?", (lead_id, oid)).fetchone()
+            if not lead:
+                raise HTTPException(status_code=404, detail="Lead not found")
+            lead_email = _extract_lead_email(lead["contact"])
+            phone_val = "" if lead_email else (lead["contact"] or "")
+            existing = None
+            if lead_email:
+                existing = conn.execute(
+                    "SELECT * FROM customers WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(email)) = ?) LIMIT 1",
+                    (oid, lead_email, lead_email),
+                ).fetchone()
+            if existing:
+                conn.execute("UPDATE leads SET status = 'WON' WHERE id = ? AND org_id = ?", (lead_id, oid))
+                write_audit(conn, oid, user["email"], "LEAD_LINKED_TO_CUSTOMER", f"lead:{lead_id}->customer:{existing['id']}")
+                conn.commit()
+                return {"status": "linked_existing_customer", "customer": dict(existing), "lead_id": lead_id}
+
+            cur = conn.execute(
+                "INSERT INTO customers (org_id, name, company, email, email_normalized, phone, category, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, 'SMB', ?, ?)",
+                (oid, lead["name"], lead["company"], lead_email, lead_email, phone_val, f"Converted from lead #{lead_id}: {lead['message']}", utc_now()),
+            )
+            conn.execute("UPDATE leads SET status = 'WON' WHERE id = ? AND org_id = ?", (lead_id, oid))
+            push_notification(conn, oid, "CRM", f"Lead '{lead['name']}' converted to customer.")
+            write_audit(conn, oid, user["email"], "LEAD_CONVERTED", f"lead:{lead_id}->customer:{cur.lastrowid}")
+            conn.commit()
+            return {"status": "created_customer", "customer": dict(conn.execute("SELECT * FROM customers WHERE id = ?", (cur.lastrowid,)).fetchone()), "lead_id": lead_id}
+        finally:
+            conn.close()
+
+
+# ── 25. Support Desk Replies & Status History ─────────────────────────────────
+@app.get("/api/support/tickets/{ticket_id}/replies")
+def list_ticket_replies(ticket_id: int, user: dict = Depends(require_perm("support:read"))):
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        tkt = conn.execute("SELECT id FROM support_tickets WHERE id = ? AND org_id = ?", (ticket_id, oid)).fetchone()
+        if not tkt:
+            raise HTTPException(status_code=404, detail="Ticket not found")
+        rows = conn.execute(
+            "SELECT * FROM ticket_replies WHERE ticket_id = ? AND org_id = ? ORDER BY id ASC",
+            (ticket_id, oid),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/support/tickets/{ticket_id}/replies", status_code=201)
+def add_ticket_reply(ticket_id: int, payload: TicketReplyCreate, user: dict = Depends(require_perm("support:write"))):
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        tkt = conn.execute("SELECT * FROM support_tickets WHERE id = ? AND org_id = ?", (ticket_id, oid)).fetchone()
+        if not tkt:
+            raise HTTPException(status_code=404, detail="Ticket not found")
+        cur = conn.execute(
+            "INSERT INTO ticket_replies (org_id, ticket_id, author_email, reply_type, body, created_at) VALUES (?, ?, ?, 'reply', ?, ?)",
+            (oid, ticket_id, user["email"], sanitize_text(payload.body), utc_now()),
+        )
+        push_notification(conn, oid, "SUPPORT", f"New reply on {tkt['ticket_number']} by {user['email']}")
+        write_audit(conn, oid, user["email"], "TICKET_REPLY_ADDED", f"{tkt['ticket_number']}")
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM ticket_replies WHERE id = ?", (cur.lastrowid,)).fetchone())
+    finally:
+        conn.close()
+
+
+# ── 26. Document & Bulk Import Center (Preview-First, Workspace-Scoped) ───────
+def _require_import_perm(target_type: str, user: dict) -> None:
+    needed = "crm:write" if target_type in ("customers", "leads") else "finance:write"
+    if not has_permission(user["role"], needed):
+        raise HTTPException(status_code=403, detail=f"Missing permission '{needed}' to import {target_type}.")
+
+
+@app.post("/api/imports/preview", status_code=201)
+async def preview_bulk_import(
+    target_type: str = Form(...),
+    pasted_text: str = Form(default=""),
+    file: Optional[UploadFile] = File(default=None),
+    user: dict = Depends(get_current_user),
+):
+    """Parse PDF, image (OCR), CSV, Excel, or pasted text into an editable preview batch. Saves NOTHING to business tables."""
+    target = target_type.strip().lower()
+    if target not in import_service.VALID_TARGETS:
+        raise HTTPException(status_code=400, detail=f"Unsupported target_type '{target}'. Choose customers, leads, invoices, or finance_records.")
+    _require_import_perm(target, user)
+
+    file_bytes = None
+    filename = ""
+    source_type = "pasted_text"
+    if file is not None and (file.filename or "").strip():
+        filename = sanitize_filename(file.filename or "upload")
+        file_bytes = await file.read()
+        ok_scan, err_scan = STORAGE_SVC.scanner.scan_bytes(file_bytes, filename)
+        if not ok_scan:
+            raise HTTPException(status_code=400, detail=err_scan)
+        source_type = Path(filename).suffix.lower().lstrip(".") or "file"
+
+    try:
+        rows, meta = import_service.extract_preview_rows(
+            target_type=target,
+            filename=filename,
+            file_bytes=file_bytes,
+            pasted_text=pasted_text,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        rows = import_service.annotate_duplicates(conn, oid, target, rows)
+        cur = conn.execute(
+            "INSERT INTO import_batches (org_id, created_by, source_type, source_filename, target_type, status, total_rows, rows_json, summary_json, created_at) VALUES (?, ?, ?, ?, ?, 'preview', ?, ?, ?, ?)",
+            (oid, user["email"], source_type, filename, target, len(rows), json.dumps(rows), json.dumps(meta), utc_now()),
+        )
+        write_audit(conn, oid, user["email"], "IMPORT_PREVIEW_CREATED", f"batch:{cur.lastrowid} target={target} rows={len(rows)}")
+        conn.commit()
+        return {
+            "batch_id": cur.lastrowid,
+            "status": "preview",
+            "target_type": target,
+            "source_type": source_type,
+            "source_filename": filename,
+            "total_rows": len(rows),
+            "meta": meta,
+            "rows": rows,
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/imports/{batch_id}/confirm")
+def confirm_bulk_import(batch_id: int, payload: ImportConfirmRequest, user: dict = Depends(get_current_user)):
+    """Commit approved preview rows into workspace tables after explicit user confirmation."""
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation (confirm=true) is required before importing records.")
+
+    oid = user["org_id"]
+    with _CRM_EMAIL_LOCK:
+        conn = get_conn()
+        try:
+            batch = conn.execute("SELECT * FROM import_batches WHERE id = ? AND org_id = ?", (batch_id, oid)).fetchone()
+            if not batch:
+                raise HTTPException(status_code=404, detail="Import batch not found.")
+            if batch["status"] == "committed":
+                raise HTTPException(status_code=409, detail="This import batch has already been committed.")
+
+            target = batch["target_type"]
+            _require_import_perm(target, user)
+            rows = payload.rows if payload.rows is not None else json.loads(batch["rows_json"] or "[]")
+
+            imported = 0
+            skipped = 0
+            failed = 0
+            report_rows = []
+            now_iso = utc_now()
+
+            for idx, r in enumerate(rows):
+                if r.get("exclude"):
+                    skipped += 1
+                    report_rows.append({"row_index": idx, "status": "skipped", "reason": r.get("duplicate_note") or "Excluded by user"})
+                    continue
+                fields = r.get("fields") or {}
+                try:
+                    if target == "customers":
+                        name = sanitize_text(str(fields.get("name") or "")).strip()
+                        email = sanitize_text(str(fields.get("email") or "")).strip()
+                        em_norm = _norm_email(email)
+                        if len(name) < 2:
+                            failed += 1
+                            report_rows.append({"row_index": idx, "status": "failed", "reason": "Name is required (min 2 chars)."})
+                            continue
+                        if em_norm and conn.execute("SELECT 1 FROM customers WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(email)) = ?)", (oid, em_norm, em_norm)).fetchone():
+                            skipped += 1
+                            report_rows.append({"row_index": idx, "status": "skipped", "reason": "This email already exists in this workspace."})
+                            continue
+                        conn.execute(
+                            "INSERT INTO customers (org_id, name, company, email, email_normalized, phone, category, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (oid, name, sanitize_text(str(fields.get("company") or "")), email, em_norm, sanitize_text(str(fields.get("phone") or "")), sanitize_text(str(fields.get("category") or "SMB")), sanitize_text(str(fields.get("notes") or "")), now_iso),
+                        )
+                        imported += 1
+                        report_rows.append({"row_index": idx, "status": "imported"})
+                    elif target == "leads":
+                        name = sanitize_text(str(fields.get("name") or "")).strip()
+                        contact = sanitize_text(str(fields.get("email") or fields.get("contact") or fields.get("phone") or "")).strip()
+                        em_norm = _extract_lead_email(contact)
+                        if len(name) < 2:
+                            failed += 1
+                            report_rows.append({"row_index": idx, "status": "failed", "reason": "Lead name is required (min 2 chars)."})
+                            continue
+                        if em_norm and conn.execute("SELECT 1 FROM leads WHERE org_id = ? AND (email_normalized = ? OR LOWER(TRIM(contact)) = ?)", (oid, em_norm, em_norm)).fetchone():
+                            skipped += 1
+                            report_rows.append({"row_index": idx, "status": "skipped", "reason": "This email already exists in this workspace."})
+                            continue
+                        est_val = float(_d2(fields.get("est_value") or 0))
+                        msg = sanitize_text(str(fields.get("message") or ""))
+                        score, tier, draft = qualify_lead(name, msg, est_val)
+                        conn.execute(
+                            "INSERT INTO leads (org_id, name, company, contact, email_normalized, source, message, score, tier, status, assigned_to, est_value, followup_at, ai_draft, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW', '', ?, '', ?, ?)",
+                            (oid, name, sanitize_text(str(fields.get("company") or "")), contact, em_norm, sanitize_text(str(fields.get("source") or "Import")), msg, score, tier, est_val, draft, now_iso),
+                        )
+                        imported += 1
+                        report_rows.append({"row_index": idx, "status": "imported"})
+                    elif target == "invoices":
+                        cname = sanitize_text(str(fields.get("customer_name") or "")).strip()
+                        amt = float(_d2(fields.get("amount") or 0))
+                        tax = float(_d2(fields.get("tax_amount") or 0))
+                        due = sanitize_text(str(fields.get("due_date") or date.today().isoformat()))[:10]
+                        if len(cname) < 2 or amt <= 0:
+                            failed += 1
+                            report_rows.append({"row_index": idx, "status": "failed", "reason": "Customer name and positive amount are required."})
+                            continue
+                        cnt = int(conn.execute("SELECT COUNT(*) AS cnt FROM invoices WHERE org_id = ?", (oid,)).fetchone()["cnt"]) + 1
+                        inv_no = sanitize_text(str(fields.get("invoice_number") or "")) or f"INV-{date.today().year}-{cnt:04d}"
+                        # Imported invoices always start as PENDING (never payment-provider verified)
+                        conn.execute(
+                            "INSERT INTO invoices (org_id, invoice_number, customer_id, customer_name, amount, tax_amount, status, due_date, created_at) VALUES (?, ?, NULL, ?, ?, ?, 'PENDING', ?, ?)",
+                            (oid, inv_no, cname, amt, tax, due, now_iso),
+                        )
+                        imported += 1
+                        report_rows.append({"row_index": idx, "status": "imported"})
+                    elif target == "finance_records":
+                        rtype = str(fields.get("record_type") or "INCOME").strip().upper()
+                        if rtype not in ("INCOME", "EXPENSE"):
+                            rtype = "INCOME"
+                        cat = sanitize_text(str(fields.get("category") or "Imported Entry")).strip()
+                        amt = float(_d2(fields.get("amount") or 0))
+                        tax = float(_d2(fields.get("tax_amount") or 0))
+                        rdate = sanitize_text(str(fields.get("record_date") or date.today().isoformat()))[:10]
+                        desc = sanitize_text(str(fields.get("description") or ""))
+                        if amt <= 0:
+                            failed += 1
+                            report_rows.append({"row_index": idx, "status": "failed", "reason": "Positive amount is required."})
+                            continue
+                        conn.execute(
+                            "INSERT INTO financial_records (org_id, record_type, category, amount, tax_amount, description, record_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            (oid, rtype, cat, amt, tax, desc, rdate, now_iso),
+                        )
+                        imported += 1
+                        report_rows.append({"row_index": idx, "status": "imported"})
+                except Exception as exc:
+                    failed += 1
+                    report_rows.append({"row_index": idx, "status": "failed", "reason": str(exc)[:120]})
+
+            summary = {"imported": imported, "skipped": skipped, "failed": failed, "details": report_rows[:200]}
+            conn.execute(
+                "UPDATE import_batches SET status = 'committed', imported_count = ?, skipped_count = ?, failed_count = ?, summary_json = ?, committed_at = ? WHERE id = ? AND org_id = ?",
+                (imported, skipped, failed, json.dumps(summary), now_iso, batch_id, oid),
+            )
+            push_notification(conn, oid, "IMPORT", f"Import #{batch_id} ({target}): {imported} imported, {skipped} skipped, {failed} failed.")
+            write_audit(conn, oid, user["email"], "IMPORT_COMMITTED", f"batch:{batch_id} target={target} imported={imported} skipped={skipped} failed={failed}")
+            conn.commit()
+            return {
+                "batch_id": batch_id,
+                "status": "committed",
+                "target_type": target,
+                "imported_count": imported,
+                "skipped_count": skipped,
+                "failed_count": failed,
+                "details": report_rows,
+            }
+        finally:
+            conn.close()
+
+
+@app.get("/api/imports/history")
+def list_import_history(user: dict = Depends(get_current_user)):
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT id, created_by, source_type, source_filename, target_type, status, total_rows, imported_count, skipped_count, failed_count, created_at, committed_at FROM import_batches WHERE org_id = ? ORDER BY id DESC LIMIT 50",
+            (oid,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.delete("/api/imports/{batch_id}")
+def delete_import_batch(batch_id: int, user: dict = Depends(get_current_user)):
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id, target_type FROM import_batches WHERE id = ? AND org_id = ?", (batch_id, oid)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Import batch not found.")
+        _require_import_perm(row["target_type"], user)
+        conn.execute("DELETE FROM import_batches WHERE id = ? AND org_id = ?", (batch_id, oid))
+        write_audit(conn, oid, user["email"], "IMPORT_BATCH_DELETED", f"batch:{batch_id}")
+        conn.commit()
+        return {"status": "deleted", "batch_id": batch_id}
+    finally:
+        conn.close()
+
+
+# ── 27. Owner/Admin-Only Diagnostics (No Secrets/PII; Public Health Stays Minimal) ──
+@app.get("/api/admin/diagnostics")
+def admin_diagnostics(user: dict = Depends(get_current_user)):
+    if user.get("role") not in ("owner", "admin"):
+        raise HTTPException(status_code=403, detail="Only workspace owners or admins can access diagnostics.")
+    import shutil
+    oid = user["org_id"]
+    conn = get_conn()
+    try:
+        counts = {
+            "customers": int(conn.execute("SELECT COUNT(*) AS cnt FROM customers WHERE org_id = ?", (oid,)).fetchone()["cnt"]),
+            "leads": int(conn.execute("SELECT COUNT(*) AS cnt FROM leads WHERE org_id = ?", (oid,)).fetchone()["cnt"]),
+            "invoices": int(conn.execute("SELECT COUNT(*) AS cnt FROM invoices WHERE org_id = ?", (oid,)).fetchone()["cnt"]),
+            "financial_records": int(conn.execute("SELECT COUNT(*) AS cnt FROM financial_records WHERE org_id = ?", (oid,)).fetchone()["cnt"]),
+            "import_batches": int(conn.execute("SELECT COUNT(*) AS cnt FROM import_batches WHERE org_id = ?", (oid,)).fetchone()["cnt"]),
+        }
+    finally:
+        conn.close()
+    return {
+        "database_engine": database.get_db_engine(),
+        "storage": STORAGE_SVC.status(),
+        "ocr_available": bool(shutil.which("tesseract")),
+        "pdf_rasterizer_available": bool(shutil.which("pdftoppm")),
+        "live_payments_enabled": False,
+        "integrations_configured": {
+            "resend_email": bool(os.environ.get("RESEND_API_KEY") and os.environ.get("NEXORA_EMAIL_FROM")),
+            "google_oauth": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
+            "facebook_oauth": bool(os.environ.get("FACEBOOK_APP_ID") and os.environ.get("FACEBOOK_APP_SECRET")),
+            "twilio_verify": bool(os.environ.get("TWILIO_ACCOUNT_SID") and os.environ.get("TWILIO_AUTH_TOKEN")),
+            "openrouter_ai": bool(os.environ.get("OPENROUTER_API_KEY")),
+        },
+        "workspace_counts": counts,
+    }

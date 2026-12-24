@@ -91,3 +91,36 @@ Register these exact URLs in your provider dashboards (replacing the domain only
 
 - Never paste API keys, database URLs, or JWT secrets into chat, Git commits, or frontend JavaScript.
 - If a credential was ever exposed in a screenshot, commit, or chat, rotate it immediately in the provider's dashboard and update the value in **Render -> Environment**.
+
+---
+
+## 8. v6.4 Durable Storage, PostgreSQL Backup & Restore, and Import Center Setup
+
+### A. Durable File Upload Storage (Surviving Redeploys)
+By default, local container filesystems on Render (`local_ephemeral`) are wiped on restart or redeploy. To keep uploaded documents permanently:
+1. **Option 1 — Render Persistent Disk (Simplest):**
+   - In the Render Dashboard for your existing `nexora-os` service, attach a Persistent Disk mounted at `/var/data/nexora-uploads` (Note: Render Persistent Disks require a paid instance plan).
+   - Set environment variable `NEXORA_UPLOAD_DIR=/var/data/nexora-uploads`.
+   - Reference: https://render.com/docs/disks
+2. **Option 2 — S3-Compatible Object Storage (Cloudflare R2 / AWS S3):**
+   - Create a private bucket and set `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT_URL` (for R2), `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` in Render Environment Variables.
+   - Verify via `GET /api/admin/diagnostics` (owner/admin only) that `storage.durable` is `true`.
+
+### B. PostgreSQL Backup & Restore Procedure
+Always back up PostgreSQL before running major upgrades or merging production duplicates:
+```bash
+# 1. Create a compressed, restorable backup (run from a secure local machine with PostgreSQL client tools)
+pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges --file="nexora_backup_$(date +%Y%m%d_%H%M%S).dump"
+
+# 2. Verify the archive contents before trusting it
+pg_restore --list nexora_backup_YYYYMMDD_HHMMSS.dump | head -n 30
+
+# 3. Restore to a staging/recovery database (NEVER run --clean against production without an approved maintenance window)
+pg_restore --no-owner --no-privileges --dbname="$STAGING_DATABASE_URL" nexora_backup_YYYYMMDD_HHMMSS.dump
+```
+For uploaded files on a Render Persistent Disk, periodically archive `/var/data/nexora-uploads` (or sync your S3/R2 bucket to a versioned backup bucket).
+
+### C. Bulk Import Center & OCR Dependencies
+- **CSV, Excel (`.xlsx`), searchable PDF, and pasted text** work out of the box with the Python packages in `backend/requirements.txt` (`pypdf`, `openpyxl`, `Pillow`, `pytesseract`).
+- **Scanned PDFs and JPG/PNG images (OCR)** require `tesseract-ocr` and `poppler-utils` (`pdftoppm`) on the server host. If those OS packages are not installed in your container image, the Import Center stays fully usable and clearly warns that OCR is unavailable on that server.
+- **Security & Retention**: All uploads are validated by file extension allowlist, magic-byte signature, size/row caps, and malware scanning. Preview batches never write to business tables until you explicitly click **Confirm & Import**, and you can delete old import batches at any time from **Import History**.

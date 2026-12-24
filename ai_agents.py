@@ -502,12 +502,17 @@ def run_agent(
     if actions_taken:
         reply += " Actions executed: " + "; ".join(actions_taken) + "."
 
+    records_used = [
+        {"record_type": rt, "workspace_scoped": True}
+        for rt in spec.get("record_types", [])
+    ]
     return {
         "agent_id": agent_id,
         "agent_name": spec["name"],
         "reply": reply,
         "model_summary": model_summary,
         "real_data": real_data,
+        "records_used": records_used,
         "ai_suggestions": ai_suggestions,
         "actions_taken": actions_taken,
         "pending_confirmation": pending_confirmation,

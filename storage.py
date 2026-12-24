@@ -83,3 +83,17 @@ class StorageService:
         if not p.exists():
             raise FileNotFoundError("Stored document not found (if running on ephemeral storage, a redeploy may have cleared local uploads).")
         return p.read_bytes()
+
+
+    def delete(self, stored_path: str) -> bool:
+        try:
+            target = Path(stored_path).resolve()
+            base = self.base_dir.resolve()
+            if base not in target.parents:
+                return False
+            if target.exists() and target.is_file():
+                target.unlink()
+                return True
+        except Exception:
+            return False
+        return False

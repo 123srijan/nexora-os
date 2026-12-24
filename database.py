@@ -88,16 +88,30 @@ def _translate_sql_for_pg(sql: str) -> str:
     return out
 
 
+class PgRow(dict):
+    """sqlite3.Row-compatible dict wrapper supporting both row['col'] and row[0] integer indexing."""
+
+    def __init__(self, mapping):
+        super().__init__(mapping)
+        self._values = tuple(mapping.values())
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
 class PgCursorWrapper:
     def __init__(self, cur):
         self._cur = cur
         self.lastrowid = None
 
     def fetchone(self):
-        return self._cur.fetchone()
+        row = self._cur.fetchone()
+        return PgRow(row) if row is not None else None
 
     def fetchall(self):
-        return self._cur.fetchall()
+        return [PgRow(r) for r in self._cur.fetchall()]
 
     @property
     def rowcount(self):
@@ -499,6 +513,24 @@ def _ensure_v6_3_columns(conn) -> None:
             conn.execute("ALTER TABLE oauth_states ADD COLUMN redirect_uri TEXT DEFAULT ''")
 
 
+def _ensure_v6_4_columns(conn) -> None:
+    """Safely add email_normalized columns to customers and leads without breaking existing duplicates."""
+    if get_db_engine() == "postgresql":
+        conn.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS email_normalized TEXT NOT NULL DEFAULT ''")
+        conn.execute("ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_normalized TEXT NOT NULL DEFAULT ''")
+    else:
+        c_cols = {r["name"] for r in conn.execute("PRAGMA table_info(customers)").fetchall()}
+        if "email_normalized" not in c_cols:
+            conn.execute("ALTER TABLE customers ADD COLUMN email_normalized TEXT NOT NULL DEFAULT ''")
+        l_cols = {r["name"] for r in conn.execute("PRAGMA table_info(leads)").fetchall()}
+        if "email_normalized" not in l_cols:
+            conn.execute("ALTER TABLE leads ADD COLUMN email_normalized TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE customers SET email_normalized = LOWER(TRIM(email)) WHERE email != '' AND (email_normalized IS NULL OR email_normalized = '')")
+    conn.execute("UPDATE leads SET email_normalized = LOWER(TRIM(contact)) WHERE contact LIKE '%@%' AND (email_normalized IS NULL OR email_normalized = '')")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_customers_org_email_norm ON customers(org_id, email_normalized)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_leads_org_email_norm ON leads(org_id, email_normalized)")
+
+
 def run_migrations(conn) -> list[str]:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
@@ -537,6 +569,7 @@ def init_db() -> None:
         _ensure_v5_columns(conn)
         run_migrations(conn)
         _ensure_v6_3_columns(conn)
+        _ensure_v6_4_columns(conn)
         conn.commit()
     finally:
         conn.close()

@@ -339,7 +339,7 @@ const I18N = {
     ai_local_notice: "Local DB-grounded mode active: agents analyze your live PostgreSQL records without an external LLM. To connect an external AI provider, an administrator must set NEXORA_AI_PROVIDER and NEXORA_AI_API_KEY in server environment variables.",
     ai_ext_notice: "External AI provider configured on server. Database facts remain separated from generated suggestions.",
     crm_add_cust: "Add Customer", crm_save_cust: "Save Customer", crm_cust_dir: "Customer Directory",
-    crm_no_cust: "No customers recorded yet.", crm_cust_edit_note: "Note: Updating existing customer profiles requires a dedicated backend update endpoint (not yet available).",
+    crm_no_cust: "No customers recorded yet.", crm_cust_edit_note: "Click Edit on any customer to update their profile. Duplicate emails within this workspace are blocked automatically.",
     crm_add_lead: "Add Lead", crm_save_lead: "Save Lead", crm_lead_pipe: "Leads Pipeline", crm_no_leads: "No leads recorded yet.",
     crm_search_ph: "Search by name, company, or email...",
     proj_create: "Create Project", proj_add_btn: "Add Project", proj_list: "Workspace Projects", proj_empty: "No projects yet. Add your first project above.",
@@ -357,7 +357,20 @@ const I18N = {
     sec_title: "Sign-In Providers & Account Security", sec_methods: "Connected Sign-In Methods", sec_providers: "Provider Availability & Admin Setup",
     sec_env_note: "Administrators configure providers using server environment variables only. Never place secrets in browser code.",
     set_themes_title: "Select Accessible Theme (9 Named Themes)", set_pref_badge: "Only non-sensitive preferences saved in localStorage",
-    save_btn: "Save", search_label: "Search", status_label: "Status", priority_label: "Priority", assignee_label: "Assignee Email", due_date_label: "Due Date", role_label: "Role", dept_label: "Department"
+    save_btn: "Save", search_label: "Search", status_label: "Status", priority_label: "Priority", assignee_label: "Assignee Email", due_date_label: "Due Date", role_label: "Role", dept_label: "Department",
+    side_imports: "Import Center",
+    fin_rec_income: "Recorded Bookkeeping Income", fin_rec_expenses: "Recorded Expenses", fin_net_pnl: "Net Recorded P&L",
+    fin_open_pipe: "Open Invoices & Pipeline", fin_verified_coll: "Provider-Verified Collections",
+    fin_verified_note: "Live payments disabled (₹0 verified)", fin_export_csv: "Export CSV", fin_date_apply: "Apply Dates",
+    crm_edit_btn: "Edit", crm_cancel_btn: "Cancel", crm_convert_btn: "Convert to Customer",
+    crm_dups_title: "Duplicate Email Review (Owner-Confirmed Merge)", crm_dups_none: "No duplicate customer emails found in this workspace.",
+    crm_merge_btn: "Merge into Primary", crm_phone_label: "Phone", crm_notes_label: "Notes",
+    sup_replies_btn: "Replies & History", sup_reply_ph: "Write a reply or internal update...", sup_reply_send: "Post Reply",
+    imp_title: "Document & Bulk Import Center", imp_sub: "Upload PDF, scanned image (OCR), CSV, Excel (.xlsx), or paste text. Nothing is saved until you review and confirm.",
+    imp_target: "Import Target", imp_file: "Upload File (PDF, JPG/PNG, CSV, XLSX, TXT)", imp_paste: "Or Paste Text / Records",
+    imp_preview_btn: "Preview Extraction (Does Not Save)", imp_confirm_btn: "Confirm & Import Selected Rows",
+    imp_history: "Import History", imp_no_history: "No import batches yet.", imp_delete_btn: "Delete",
+    retry_btn: "Retry", sec_err_prefix: "Some section data could not be loaded:"
   },
   hi: {
     nav_home: "होम", nav_features: "सुविधाएं", nav_pricing: "कीमतें", nav_help: "सहायता", nav_contact: "संपर्क",
@@ -403,7 +416,7 @@ const I18N = {
     ai_local_notice: "लोकल डेटाबेस-आधारित मोड सक्रिय है: एजेंट बिना बाहरी LLM के आपके लाइव PostgreSQL रिकॉर्ड का विश्लेषण करते हैं। बाहरी AI प्रदाता जोड़ने के लिए एडमिन को सर्वर में NEXORA_AI_PROVIDER और NEXORA_AI_API_KEY सेट करना होगा।",
     ai_ext_notice: "सर्वर पर बाहरी AI प्रदाता कॉन्फ़िगर है। डेटाबेस तथ्य सुझावों से अलग दिखाए जाते हैं।",
     crm_add_cust: "ग्राहक जोड़ें", crm_save_cust: "ग्राहक सहेजें", crm_cust_dir: "ग्राहक सूची",
-    crm_no_cust: "अभी तक कोई ग्राहक दर्ज नहीं है।", crm_cust_edit_note: "नोट: मौजूदा ग्राहक प्रोफ़ाइल संपादित करने के लिए एक अलग बैकएंड अपडेट एंडपॉइंट की आवश्यकता है।",
+    crm_no_cust: "अभी तक कोई ग्राहक दर्ज नहीं है।", crm_cust_edit_note: "किसी भी ग्राहक प्रोफ़ाइल को अपडेट करने के लिए संपादित करें पर क्लिक करें। इस वर्कस्पेस में डुप्लीकेट ईमेल स्वतः रोके जाते हैं।",
     crm_add_lead: "लीड जोड़ें", crm_save_lead: "लीड सहेजें", crm_lead_pipe: "लीड पाइपलाइन", crm_no_leads: "अभी तक कोई लीड दर्ज नहीं है।",
     crm_search_ph: "नाम, कंपनी या ईमेल से खोजें...",
     proj_create: "प्रोजेक्ट बनाएं", proj_add_btn: "प्रोजेक्ट जोड़ें", proj_list: "वर्कस्पेस प्रोजेक्ट्स", proj_empty: "अभी कोई प्रोजेक्ट नहीं है। ऊपर अपना पहला प्रोजेक्ट जोड़ें।",
@@ -421,7 +434,20 @@ const I18N = {
     sec_title: "साइन-इन प्रदाता और खाता सुरक्षा", sec_methods: "जुड़े साइन-इन तरीके", sec_providers: "प्रदाता उपलब्धता और एडमिन सेटअप",
     sec_env_note: "एडमिनिस्ट्रेटर प्रदाताओं को केवल सर्वर एनवायरनमेंट वेरिएबल्स से कॉन्फ़िगर करते हैं। ब्राउज़र कोड में कभी सीक्रेट न रखें।",
     set_themes_title: "सुलभ थीम चुनें (9 थीम)", set_pref_badge: "localStorage में केवल गैर-संवेदनशील प्राथमिकताएं सहेजी जाती हैं",
-    save_btn: "सहेजें", search_label: "खोजें", status_label: "स्थिति", priority_label: "प्राथमिकता", assignee_label: "असाइनी ईमेल", due_date_label: "नियत तिथि", role_label: "भूमिका", dept_label: "विभाग"
+    save_btn: "सहेजें", search_label: "खोजें", status_label: "स्थिति", priority_label: "प्राथमिकता", assignee_label: "असाइनी ईमेल", due_date_label: "नियत तिथि", role_label: "भूमिका", dept_label: "विभाग",
+    side_imports: "इम्पोर्ट सेंटर",
+    fin_rec_income: "दर्ज बहीखाता आय", fin_rec_expenses: "दर्ज व्यय", fin_net_pnl: "शुद्ध दर्ज लाभ-हानि (P&L)",
+    fin_open_pipe: "बकाया इनवॉइस और पाइपलाइन", fin_verified_coll: "प्रदाता-सत्यापित संग्रह",
+    fin_verified_note: "लाइव भुगतान बंद हैं (₹0 सत्यापित)", fin_export_csv: "CSV निर्यात करें", fin_date_apply: "तिथि लागू करें",
+    crm_edit_btn: "संपादित करें", crm_cancel_btn: "रद्द करें", crm_convert_btn: "ग्राहक में बदलें",
+    crm_dups_title: "डुप्लीकेट ईमेल समीक्षा (ओनर-पुष्टि मर्ज)", crm_dups_none: "इस वर्कस्पेस में कोई डुप्लीकेट ग्राहक ईमेल नहीं मिला।",
+    crm_merge_btn: "मुख्य में मर्ज करें", crm_phone_label: "फ़ोन", crm_notes_label: "नोट्स",
+    sup_replies_btn: "उत्तर और इतिहास", sup_reply_ph: "उत्तर या अपडेट लिखें...", sup_reply_send: "उत्तर भेजें",
+    imp_title: "डॉक्यूमेंट और बल्क इम्पोर्ट सेंटर", imp_sub: "PDF, स्कैन इमेज (OCR), CSV, Excel (.xlsx) अपलोड करें या टेक्स्ट पेस्ट करें। आपकी पुष्टि के बिना कुछ भी सहेजा नहीं जाता।",
+    imp_target: "इम्पोर्ट लक्ष्य", imp_file: "फ़ाइल अपलोड करें (PDF, JPG/PNG, CSV, XLSX, TXT)", imp_paste: "या टेक्स्ट / रिकॉर्ड पेस्ट करें",
+    imp_preview_btn: "प्रीव्यू देखें (सहेजा नहीं जाएगा)", imp_confirm_btn: "पुष्टि करें और चुनी पंक्तियाँ इम्पोर्ट करें",
+    imp_history: "इम्पोर्ट इतिहास", imp_no_history: "अभी तक कोई इम्पोर्ट बैच नहीं है।", imp_delete_btn: "हटाएं",
+    retry_btn: "पुनः प्रयास करें", sec_err_prefix: "इस अनुभाग का कुछ डेटा लोड नहीं हो सका:"
   }
 };
 
@@ -472,6 +498,17 @@ const STATE = {
   aiChatError: "",
   aiLastResult: null,
   aiHistory: [],
+  moduleErrors: {},
+  dashDate: { start: "", end: "" },
+  finDate: { start: "", end: "" },
+  editingCustomerId: null,
+  crmDuplicates: { duplicate_customer_groups: [], cross_type_matches: [] },
+  activeTicketId: null,
+  ticketReplies: [],
+  importPreview: null,
+  importHistory: [],
+  importTarget: "customers",
+  importLoading: false,
   crmFilter: { q: "", leadStatus: "" },
   projFilter: { q: "", taskStatus: "" },
   finFilter: { q: "", recType: "", invStatus: "" },
@@ -1027,55 +1064,87 @@ function applySubscriptionData(d) {
   };
 }
 
+function renderSectionError(route) {
+  const errs = STATE.moduleErrors[route];
+  if (!errs || !errs.length) return "";
+  return `<div class="alert-box" role="alert" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+    <div><strong>${escHtml(t("sec_err_prefix"))}</strong> ${errs.map(e => escHtml(e)).join(" • ")}</div>
+    <button class="btn" onclick="loadModuleData('${escHtml(route)}')">${escHtml(t("retry_btn"))}</button>
+  </div>`;
+}
+
 async function loadModuleData(route) {
   if (!STATE.authenticated || !IS_SERVER) return;
   STATE.loadingModule = true;
+  const errs = [];
   if (route === "/app/dashboard") {
-    const [sumRes, subRes] = await Promise.all([apiFetch("/api/dashboard/summary"), apiFetch("/api/billing/subscription")]);
+    const qp = [];
+    if (STATE.dashDate.start) qp.push("start_date=" + encodeURIComponent(STATE.dashDate.start));
+    if (STATE.dashDate.end) qp.push("end_date=" + encodeURIComponent(STATE.dashDate.end));
+    const sumUrl = "/api/dashboard/summary" + (qp.length ? "?" + qp.join("&") : "");
+    const [sumRes, subRes] = await Promise.all([apiFetch(sumUrl), apiFetch("/api/billing/subscription")]);
     STATE.loadingModule = false;
     if (sumRes.unauthorized || subRes.unauthorized || !STATE.authenticated) return;
-    if (sumRes.ok && sumRes.data) STATE.summary = sumRes.data;
-    if (subRes.ok && subRes.data) applySubscriptionData(subRes.data);
+    if (sumRes.ok && sumRes.data) STATE.summary = sumRes.data; else errs.push("Dashboard metrics: " + (sumRes.error || "unavailable"));
+    if (subRes.ok && subRes.data) applySubscriptionData(subRes.data); else errs.push("Plan status: " + (subRes.error || "unavailable"));
+    STATE.moduleErrors[route] = errs;
     if (STATE.route === "/app/dashboard") renderAppModule();
   } else if (route === "/app/projects") {
     const [projRes, taskRes] = await Promise.all([apiFetch("/api/projects"), apiFetch("/api/tasks")]);
     STATE.loadingModule = false;
     if (projRes.unauthorized || taskRes.unauthorized || !STATE.authenticated) return;
-    if (projRes.ok && Array.isArray(projRes.data)) STATE.data.projects = projRes.data;
-    if (taskRes.ok && Array.isArray(taskRes.data)) STATE.data.tasks = taskRes.data;
+    if (projRes.ok && Array.isArray(projRes.data)) STATE.data.projects = projRes.data; else errs.push("Projects: " + (projRes.error || "unavailable"));
+    if (taskRes.ok && Array.isArray(taskRes.data)) STATE.data.tasks = taskRes.data; else errs.push("Tasks: " + (taskRes.error || "unavailable"));
+    STATE.moduleErrors[route] = errs;
     if (STATE.route === "/app/projects") renderAppModule();
   } else if (route === "/app/crm") {
-    const [cRes, lRes] = await Promise.all([apiFetch("/api/customers"), apiFetch("/api/leads")]);
+    const [cRes, lRes, dRes] = await Promise.all([apiFetch("/api/customers"), apiFetch("/api/leads"), apiFetch("/api/crm/duplicates")]);
     STATE.loadingModule = false;
-    if (cRes.unauthorized || lRes.unauthorized || !STATE.authenticated) return;
-    if (cRes.ok && Array.isArray(cRes.data)) STATE.data.customers = cRes.data;
-    if (lRes.ok && Array.isArray(lRes.data)) STATE.data.leads = lRes.data;
+    if (cRes.unauthorized || lRes.unauthorized || dRes.unauthorized || !STATE.authenticated) return;
+    if (cRes.ok && Array.isArray(cRes.data)) STATE.data.customers = cRes.data; else errs.push("Customers: " + (cRes.error || "unavailable"));
+    if (lRes.ok && Array.isArray(lRes.data)) STATE.data.leads = lRes.data; else errs.push("Leads: " + (lRes.error || "unavailable"));
+    if (dRes.ok && dRes.data) STATE.crmDuplicates = dRes.data;
+    STATE.moduleErrors[route] = errs;
     if (STATE.route === "/app/crm") renderAppModule();
   } else if (route === "/app/finance") {
-    const [pnlRes, invRes] = await Promise.all([apiFetch("/api/finance/pnl"), apiFetch("/api/invoices")]);
+    const qp = [];
+    if (STATE.finDate.start) qp.push("start_date=" + encodeURIComponent(STATE.finDate.start));
+    if (STATE.finDate.end) qp.push("end_date=" + encodeURIComponent(STATE.finDate.end));
+    const pnlUrl = "/api/finance/pnl" + (qp.length ? "?" + qp.join("&") : "");
+    const [pnlRes, invRes] = await Promise.all([apiFetch(pnlUrl), apiFetch("/api/invoices")]);
     STATE.loadingModule = false;
     if (pnlRes.unauthorized || invRes.unauthorized || !STATE.authenticated) return;
     if (pnlRes.ok && pnlRes.data) {
       STATE.data.financePnl = pnlRes.data;
       STATE.data.finance = Array.isArray(pnlRes.data.records) ? pnlRes.data.records : [];
-    }
-    if (invRes.ok && Array.isArray(invRes.data)) STATE.data.invoices = invRes.data;
+    } else errs.push("Finance ledger: " + (pnlRes.error || "unavailable"));
+    if (invRes.ok && Array.isArray(invRes.data)) STATE.data.invoices = invRes.data; else errs.push("Invoices: " + (invRes.error || "unavailable"));
+    STATE.moduleErrors[route] = errs;
     if (STATE.route === "/app/finance") renderAppModule();
+  } else if (route === "/app/imports") {
+    const hRes = await apiFetch("/api/imports/history");
+    STATE.loadingModule = false;
+    if (hRes.unauthorized || !STATE.authenticated) return;
+    if (hRes.ok && Array.isArray(hRes.data)) STATE.importHistory = hRes.data; else errs.push("Import history: " + (hRes.error || "unavailable"));
+    STATE.moduleErrors[route] = errs;
+    if (STATE.route === "/app/imports") renderAppModule();
   } else if (route === "/app/support") {
     const res = await apiFetch("/api/support/tickets");
     STATE.loadingModule = false;
     if (res.unauthorized || !STATE.authenticated) return;
-    if (res.ok && Array.isArray(res.data)) STATE.data.tickets = res.data;
+    if (res.ok && Array.isArray(res.data)) STATE.data.tickets = res.data; else errs.push("Support tickets: " + (res.error || "unavailable"));
+    STATE.moduleErrors[route] = errs;
     if (STATE.route === "/app/support") renderAppModule();
   } else if (route === "/app/team") {
     const [tRes, invRes] = await Promise.all([apiFetch("/api/team"), apiFetch("/api/team/invitations")]);
     STATE.loadingModule = false;
     if (tRes.unauthorized || invRes.unauthorized || !STATE.authenticated) return;
-    if (tRes.ok && Array.isArray(tRes.data)) STATE.data.team = tRes.data;
+    if (tRes.ok && Array.isArray(tRes.data)) STATE.data.team = tRes.data; else errs.push("Team members: " + (tRes.error || "unavailable"));
     if (invRes.ok && invRes.data) {
       STATE.data.invitations = Array.isArray(invRes.data.invitations) ? invRes.data.invitations : [];
       STATE.data.emailDeliveryConfigured = !!invRes.data.email_delivery_configured;
-    }
+    } else errs.push("Team invitations: " + (invRes.error || "unavailable"));
+    STATE.moduleErrors[route] = errs;
     if (STATE.route === "/app/team") renderAppModule();
   } else if (route === "/app/billing") {
     const [subRes, invRes] = await Promise.all([apiFetch("/api/billing/subscription"), apiFetch("/api/billing/invoices")]);
@@ -1109,7 +1178,7 @@ function renderAppShell() {
   const nav = [
     ["/app/dashboard", t("side_dashboard")], ["/app/ai-agents", t("side_ai")],
     ["/app/crm", t("side_crm")], ["/app/projects", t("side_projects")],
-    ["/app/finance", t("side_finance")], ["/app/support", t("side_support")],
+    ["/app/finance", t("side_finance")], ["/app/imports", t("side_imports")], ["/app/support", t("side_support")],
     ["/app/team", t("side_team")], ["/app/billing", t("side_billing")],
     ["/app/security", t("side_security")], ["/app/settings", t("side_settings")]
   ];
@@ -1221,25 +1290,147 @@ async function createCustomerFromUi() {
   const name = (document.getElementById("newCustName")?.value || "").trim();
   const company = (document.getElementById("newCustCompany")?.value || "").trim();
   const email = (document.getElementById("newCustEmail")?.value || "").trim();
+  const phone = (document.getElementById("newCustPhone")?.value || "").trim();
   if (!name) return toast(t("err_req"));
-  const res = await apiFetch("/api/customers", { method: "POST", body: { name, company, email } });
+  const res = await apiFetch("/api/customers", { method: "POST", body: { name, company, email, phone } });
   if (res.unauthorized || !STATE.authenticated) return;
   if (!res.ok) return toast(res.error || "Could not create customer.");
-  toast("Customer saved.");
+  toast(res.data?.cross_type_warning ? `Customer saved. ${res.data.cross_type_warning}` : "Customer saved.");
+  loadModuleData("/app/crm");
+}
+
+async function saveCustomerEditFromUi(customerId) {
+  const name = (document.getElementById(`editCustName_${customerId}`)?.value || "").trim();
+  const company = (document.getElementById(`editCustComp_${customerId}`)?.value || "").trim();
+  const email = (document.getElementById(`editCustEmail_${customerId}`)?.value || "").trim();
+  const phone = (document.getElementById(`editCustPhone_${customerId}`)?.value || "").trim();
+  const notes = (document.getElementById(`editCustNotes_${customerId}`)?.value || "").trim();
+  if (!name) return toast(t("err_req"));
+  const res = await apiFetch(`/api/customers/${customerId}`, { method: "PATCH", body: { name, company, email, phone, notes } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not update customer.");
+  STATE.editingCustomerId = null;
+  toast(res.data?.cross_type_warning ? `Customer updated. ${res.data.cross_type_warning}` : "Customer profile updated.");
+  loadModuleData("/app/crm");
+}
+
+function confirmMergeCustomersUi(keepId, mergeId, email) {
+  askConfirm(
+    "Confirm Customer Merge",
+    `Merge duplicate customer #${mergeId} into primary customer #${keepId} (${email})? All invoices, communications, projects, and documents will be reassigned safely.`,
+    async () => {
+      const res = await apiFetch("/api/crm/customers/merge", { method: "POST", body: { keep_customer_id: keepId, merge_customer_id: mergeId, confirm_merge: true } });
+      if (res.unauthorized || !STATE.authenticated) return;
+      if (!res.ok) return toast(res.error || "Could not merge customers.");
+      toast("Duplicate customer merged safely with history preserved.");
+      loadModuleData("/app/crm");
+    }
+  );
+}
+
+async function convertLeadFromUi(leadId) {
+  const res = await apiFetch(`/api/leads/${leadId}/convert-to-customer`, { method: "POST", body: {} });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not convert lead.");
+  toast(res.data?.status === "linked_existing_customer" ? "Lead linked to existing customer (no duplicate created)." : "Lead converted to customer.");
   loadModuleData("/app/crm");
 }
 
 async function createLeadFromUi() {
   const name = (document.getElementById("newLeadName")?.value || "").trim();
   const company = (document.getElementById("newLeadCompany")?.value || "").trim();
-  const email = (document.getElementById("newLeadEmail")?.value || "").trim();
+  const contact = (document.getElementById("newLeadEmail")?.value || "").trim();
   const est_value = Number(document.getElementById("newLeadVal")?.value || 0);
   if (!name) return toast(t("err_req"));
-  const res = await apiFetch("/api/leads", { method: "POST", body: { name, company, email, est_value } });
+  const res = await apiFetch("/api/leads", { method: "POST", body: { name, company, contact, est_value } });
   if (res.unauthorized || !STATE.authenticated) return;
   if (!res.ok) return toast(res.error || "Could not create lead.");
-  toast("Lead created.");
+  toast(res.data?.cross_type_warning ? `Lead created. ${res.data.cross_type_warning}` : "Lead created.");
   loadModuleData("/app/crm");
+}
+
+async function openTicketReplies(ticketId) {
+  STATE.activeTicketId = STATE.activeTicketId === ticketId ? null : ticketId;
+  STATE.ticketReplies = [];
+  renderAppModule();
+  if (!STATE.activeTicketId) return;
+  const res = await apiFetch(`/api/support/tickets/${ticketId}/replies`);
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (res.ok && Array.isArray(res.data)) STATE.ticketReplies = res.data;
+  renderAppModule();
+}
+
+async function addTicketReplyFromUi(ticketId) {
+  const body = (document.getElementById(`tktReplyInp_${ticketId}`)?.value || "").trim();
+  if (!body) return toast(t("err_req"));
+  const res = await apiFetch(`/api/support/tickets/${ticketId}/replies`, { method: "POST", body: { body } });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not post reply.");
+  toast("Reply posted.");
+  const rRes = await apiFetch(`/api/support/tickets/${ticketId}/replies`);
+  if (rRes.ok && Array.isArray(rRes.data)) STATE.ticketReplies = rRes.data;
+  renderAppModule();
+}
+
+async function previewImportFromUi() {
+  const target = document.getElementById("impTargetSel")?.value || STATE.importTarget || "customers";
+  const fileInp = document.getElementById("impFileInp");
+  const pasted = (document.getElementById("impPasteInp")?.value || "").trim();
+  if ((!fileInp || !fileInp.files || !fileInp.files.length) && !pasted) return toast(t("err_req"));
+  STATE.importTarget = target;
+  STATE.importLoading = true;
+  renderAppModule();
+  const fd = new FormData();
+  fd.append("target_type", target);
+  fd.append("pasted_text", pasted);
+  if (fileInp && fileInp.files && fileInp.files[0]) fd.append("file", fileInp.files[0]);
+  try {
+    const resp = await fetch("/api/imports/preview", { method: "POST", body: fd, credentials: "include" });
+    const data = await resp.json().catch(() => ({}));
+    STATE.importLoading = false;
+    if (resp.status === 401) { handleUnauthorized(); return; }
+    if (!resp.ok) { toast(data.detail || "Preview extraction failed."); renderAppModule(); return; }
+    STATE.importPreview = data;
+    toast(`Preview ready: ${data.total_rows} row(s) extracted. Review before importing.`);
+    loadModuleData("/app/imports");
+  } catch (err) {
+    STATE.importLoading = false;
+    toast("Network error during preview.");
+    renderAppModule();
+  }
+}
+
+function updateImportPreviewField(rowIdx, key, val) {
+  if (!STATE.importPreview || !STATE.importPreview.rows[rowIdx]) return;
+  STATE.importPreview.rows[rowIdx].fields[key] = val;
+}
+
+function toggleImportRowExclude(rowIdx, checked) {
+  if (!STATE.importPreview || !STATE.importPreview.rows[rowIdx]) return;
+  STATE.importPreview.rows[rowIdx].exclude = !!checked;
+}
+
+async function confirmImportFromUi() {
+  if (!STATE.importPreview || !STATE.importPreview.batch_id) return;
+  const bid = STATE.importPreview.batch_id;
+  const res = await apiFetch(`/api/imports/${bid}/confirm`, {
+    method: "POST",
+    body: { confirm: true, rows: STATE.importPreview.rows }
+  });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Import confirmation failed.");
+  const d = res.data || {};
+  toast(`Import complete: ${d.imported_count || 0} imported, ${d.skipped_count || 0} skipped, ${d.failed_count || 0} failed.`);
+  STATE.importPreview = null;
+  loadModuleData("/app/imports");
+}
+
+async function deleteImportBatchFromUi(batchId) {
+  const res = await apiFetch(`/api/imports/${batchId}`, { method: "DELETE" });
+  if (res.unauthorized || !STATE.authenticated) return;
+  if (!res.ok) return toast(res.error || "Could not delete batch.");
+  toast("Import batch deleted.");
+  loadModuleData("/app/imports");
 }
 
 async function updateLeadFromUi(leadId) {
@@ -1416,15 +1607,36 @@ function renderAppModule() {
       : STATE.trial.status === "trialing"
         ? `<div class="trial-banner"><span><strong>Growth Trial Active:</strong> ${STATE.trial.days_remaining} days remaining (${escHtml(STATE.trial.end_at)}).</span><button class="btn" onclick="navigate('/app/billing')">${escHtml(t("side_billing"))}</button></div>`
         : "";
-    const isEmpty = !custCount && !leadCount && !projCount && !netProfit;
-    root.innerHTML = trialHtml + `
-      <div class="sec-head"><h1>${escHtml(t("w_kpi"))}</h1>${STATE.demoLoaded ? `<span class="badge warn">DEMO DATA ACTIVE</span>` : `<span class="badge ok">${escHtml(STATE.trial.plan_id)} (${escHtml(STATE.trial.status)})</span>`}</div>
-      ${isEmpty ? `<div class="empty" style="margin-bottom:16px"><p style="margin-bottom:12px">${escHtml(t("empty_dash"))}</p><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="navigate('/app/crm')">${escHtml(t("crm_add_cust"))}</button><button class="btn" onclick="navigate('/app/projects')">${escHtml(t("proj_create"))}</button><button class="btn" onclick="navigate('/app/ai-agents')">${escHtml(t("side_ai"))}</button></div></div>` : ""}
-      <div class="grid-4" style="margin-bottom:16px">
+    const recInc = STATE.demoLoaded ? d.finance.filter(x => (x.record_type || x.type) === "INCOME").reduce((a, x) => a + x.amount, 0) : (s?.recorded_income ?? s?.revenue ?? 0);
+    const recExp = STATE.demoLoaded ? d.finance.filter(x => (x.record_type || x.type) === "EXPENSE").reduce((a, x) => a + x.amount, 0) : (s?.recorded_expenses ?? s?.expenses ?? 0);
+    const netPnl = STATE.demoLoaded ? (recInc - recExp) : (s?.net_recorded_pnl ?? s?.net_profit ?? 0);
+    const openPipe = STATE.demoLoaded ? 0 : (s?.open_invoices_and_pipeline ?? 0);
+    const verifiedColl = STATE.demoLoaded ? 0 : (s?.provider_verified_collections ?? 0);
+    const isEmpty = !custCount && !leadCount && !projCount && !recInc && !recExp;
+    root.innerHTML = trialHtml + renderSectionError("/app/dashboard") + `
+      <div class="sec-head">
+        <h1>${escHtml(t("w_kpi"))}</h1>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="date" style="width:140px" value="${escHtml(STATE.dashDate.start)}" onchange="STATE.dashDate.start=this.value" aria-label="Start date" />
+          <input type="date" style="width:140px" value="${escHtml(STATE.dashDate.end)}" onchange="STATE.dashDate.end=this.value" aria-label="End date" />
+          <button class="btn" onclick="loadModuleData('/app/dashboard')">${escHtml(t("fin_date_apply"))}</button>
+          ${STATE.demoLoaded ? `<span class="badge warn">DEMO DATA ACTIVE</span>` : `<span class="badge ok">${escHtml(STATE.trial.plan_id)} (${escHtml(STATE.trial.status)})</span>`}
+        </div>
+      </div>
+      ${isEmpty ? `<div class="empty" style="margin-bottom:16px"><p style="margin-bottom:12px">${escHtml(t("empty_dash"))}</p><div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="navigate('/app/crm')">${escHtml(t("crm_add_cust"))}</button><button class="btn" onclick="navigate('/app/imports')">${escHtml(t("side_imports"))}</button><button class="btn" onclick="navigate('/app/projects')">${escHtml(t("proj_create"))}</button></div></div>` : ""}
+      <div class="grid-3" style="margin-bottom:16px">
         <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("crm_cust_dir"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">${custCount}</div></div>
         <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("crm_lead_pipe"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">${leadCount}</div></div>
         <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("proj_list"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">${projCount}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("w_chart"))}</div><div style="font-size:26px;font-weight:800;margin-top:4px">₹${Number(netProfit).toLocaleString("en-IN")}</div></div>
+      </div>
+      <div class="grid-3" style="margin-bottom:16px">
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_rec_income"))}</div><div style="font-size:24px;font-weight:800;margin-top:4px;color:var(--ok)">₹${Number(recInc).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_rec_expenses"))}</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(recExp).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_net_pnl"))}</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(netPnl).toLocaleString("en-IN")}</div></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:16px">
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_open_pipe"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(openPipe).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">Open invoices: ₹${Number(s?.pending_invoices_amount || 0).toLocaleString("en-IN")} • Active pipeline: ₹${Number(s?.sales_pipeline_value || 0).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_verified_coll"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(verifiedColl).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--warn);margin-top:4px">${escHtml(t("fin_verified_note"))}</div></div>
       </div>
       <div class="card"><h2 style="font-size:16px;margin-bottom:10px">${escHtml(t("w_checklist"))}</h2>
         <div style="display:flex;flex-direction:column;gap:8px;font-size:13.5px">
@@ -1535,19 +1747,43 @@ function renderAppModule() {
           <button class="btn btn-primary" onclick="createLeadFromUi()">${escHtml(t("crm_save_lead"))}</button>
         </div>
       </div>
+      ${renderSectionError("/app/crm")}
       <div class="card" style="margin-bottom:16px">
         <h2 style="font-size:15px;margin-bottom:8px">${escHtml(t("crm_cust_dir"))}</h2>
         <p style="font-size:12px;color:var(--muted);margin-bottom:10px">${escHtml(t("crm_cust_edit_note"))}</p>
-        ${customers.length ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th></tr></thead><tbody>${customers.map(c => `<tr><td>${escHtml(c.name)}</td><td>${escHtml(c.company || "")}</td><td>${escHtml(c.email || "")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("crm_no_cust"))}</div>`}
+        ${customers.length ? `<table><thead><tr><th>Name</th><th>Company</th><th>Email</th><th>${escHtml(t("crm_phone_label"))}</th><th></th></tr></thead><tbody>${customers.map(c => STATE.editingCustomerId === c.id ? `<tr>
+          <td><input id="editCustName_${c.id}" value="${escHtml(c.name)}" /></td>
+          <td><input id="editCustComp_${c.id}" value="${escHtml(c.company || "")}" /></td>
+          <td><input id="editCustEmail_${c.id}" type="email" value="${escHtml(c.email || "")}" /></td>
+          <td><input id="editCustPhone_${c.id}" value="${escHtml(c.phone || "")}" /><input id="editCustNotes_${c.id}" style="margin-top:4px" placeholder="${escHtml(t("crm_notes_label"))}" value="${escHtml(c.notes || "")}" /></td>
+          <td style="display:flex;gap:6px"><button class="btn btn-primary" onclick="saveCustomerEditFromUi(${c.id})">${escHtml(t("save_btn"))}</button><button class="btn" onclick="STATE.editingCustomerId=null;renderAppModule()">${escHtml(t("crm_cancel_btn"))}</button></td>
+        </tr>` : `<tr>
+          <td><strong>${escHtml(c.name)}</strong>${c.notes ? `<div style="font-size:11.5px;color:var(--muted)">${escHtml(c.notes)}</div>` : ""}</td>
+          <td>${escHtml(c.company || "")}</td>
+          <td>${escHtml(c.email || "")}</td>
+          <td>${escHtml(c.phone || "")}</td>
+          <td><button class="btn" onclick="STATE.editingCustomerId=${c.id};renderAppModule()">${escHtml(t("crm_edit_btn"))}</button></td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("crm_no_cust"))}</div>`}
       </div>
+      ${(STATE.crmDuplicates?.duplicate_customer_groups || []).length ? `<div class="card" style="margin-bottom:16px;border-color:var(--warn)">
+        <h2 style="font-size:15px;margin-bottom:8px">${escHtml(t("crm_dups_title"))}</h2>
+        ${(STATE.crmDuplicates.duplicate_customer_groups || []).map(g => {
+          const primary = g.customers[0];
+          const dups = g.customers.slice(1);
+          return `<div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px">
+            <div><strong>${escHtml(g.email)}</strong> <span class="badge warn">${g.count} records</span> — Primary: #${primary.id} (${escHtml(primary.name)})</div>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${dups.map(d => `<button class="btn" onclick="confirmMergeCustomersUi(${primary.id}, ${d.id}, '${escHtml(g.email)}')">${escHtml(t("crm_merge_btn"))} (#${d.id} ${escHtml(d.name)})</button>`).join("")}</div>
+          </div>`;
+        }).join("")}
+      </div>` : ""}
       <div class="card">
         <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("crm_lead_pipe"))}</h2>
         ${leads.length ? `<table><thead><tr><th>Lead</th><th>${escHtml(t("status_label"))}</th><th>${escHtml(t("assignee_label"))}</th><th>Follow-up</th><th></th></tr></thead><tbody>${leads.map(l => `<tr>
-          <td><strong>${escHtml(l.name)}</strong><div style="font-size:12px;color:var(--muted)">${escHtml(l.company || "")}</div></td>
+          <td><strong>${escHtml(l.name)}</strong><div style="font-size:12px;color:var(--muted)">${escHtml(l.company || "")} ${l.contact ? "• " + escHtml(l.contact) : ""}</div></td>
           <td><select id="leadStatus_${l.id}">${["NEW","CONTACTED","QUALIFIED","PROPOSAL","WON","LOST"].map(st => `<option value="${st}" ${l.status===st?"selected":""}>${st}</option>`).join("")}</select></td>
           <td><input id="leadAssignee_${l.id}" value="${escHtml(l.assigned_to || "")}" placeholder="owner@company.com" /></td>
           <td><input id="leadFollowup_${l.id}" type="date" value="${escHtml((l.followup_at || "").slice(0,10))}" /></td>
-          <td><button class="btn" onclick="updateLeadFromUi(${l.id})">${escHtml(t("save_btn"))}</button></td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" onclick="updateLeadFromUi(${l.id})">${escHtml(t("save_btn"))}</button>${l.status !== "WON" ? `<button class="btn btn-primary" onclick="convertLeadFromUi(${l.id})">${escHtml(t("crm_convert_btn"))}</button>` : ""}</td>
         </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("crm_no_leads"))}</div>`}
       </div>`;
   }
@@ -1629,13 +1865,30 @@ function renderAppModule() {
       if (iStat && inv.status !== iStat) return false;
       return true;
     });
-    root.innerHTML = `
-      <div class="sec-head"><h1>${escHtml(t("side_finance"))}</h1><span class="badge warn">${escHtml(t("bill_live_badge"))}</span></div>
+    const finExpParts = [];
+    if (STATE.finDate.start) finExpParts.push("start_date=" + encodeURIComponent(STATE.finDate.start));
+    if (STATE.finDate.end) finExpParts.push("end_date=" + encodeURIComponent(STATE.finDate.end));
+    const finExportUrl = "/api/finance/export" + (finExpParts.length ? "?" + finExpParts.join("&") : "");
+    root.innerHTML = renderSectionError("/app/finance") + `
+      <div class="sec-head">
+        <h1>${escHtml(t("side_finance"))}</h1>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="date" style="width:140px" value="${escHtml(STATE.finDate.start)}" onchange="STATE.finDate.start=this.value" aria-label="Start date" />
+          <input type="date" style="width:140px" value="${escHtml(STATE.finDate.end)}" onchange="STATE.finDate.end=this.value" aria-label="End date" />
+          <button class="btn" onclick="loadModuleData('/app/finance')">${escHtml(t("fin_date_apply"))}</button>
+          <a class="btn" href="${escHtml(finExportUrl)}" target="_blank" rel="noopener">${escHtml(t("fin_export_csv"))}</a>
+          <span class="badge warn">${escHtml(t("bill_live_badge"))}</span>
+        </div>
+      </div>
       <div class="card" style="margin-bottom:16px;border-color:var(--warn)"><p style="font-size:13.5px;color:var(--muted)">${escHtml(t("fin_notice"))}</p></div>
       <div class="grid-3" style="margin-bottom:16px">
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Bookkeeping Income</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.total_income || 0).toLocaleString("en-IN")}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Bookkeeping Expenses</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.total_expenses || 0).toLocaleString("en-IN")}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">Net P&amp;L (Recorded)</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.net_profit || 0).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_rec_income"))}</div><div style="font-size:24px;font-weight:800;margin-top:4px;color:var(--ok)">₹${Number(pnl.recorded_income ?? pnl.total_income ?? 0).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_rec_expenses"))}</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.recorded_expenses ?? pnl.total_expenses ?? 0).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_net_pnl"))}</div><div style="font-size:24px;font-weight:800;margin-top:4px">₹${Number(pnl.net_recorded_pnl ?? pnl.net_profit ?? 0).toLocaleString("en-IN")}</div></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:16px">
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_open_pipe"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(pnl.open_invoices_and_pipeline || 0).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">Open invoices: ₹${Number(pnl.open_invoices_amount || 0).toLocaleString("en-IN")} • Pipeline: ₹${Number(pnl.sales_pipeline_value || 0).toLocaleString("en-IN")}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_verified_coll"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(pnl.provider_verified_collections || 0).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--warn);margin-top:4px">${escHtml(t("fin_verified_note"))}</div></div>
       </div>
       <div class="grid-2" style="margin-bottom:16px">
         <div class="card">
@@ -1671,6 +1924,57 @@ function renderAppModule() {
         </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("fin_no_inv"))}</div>`}
       </div>`;
   }
+  else if (r === "/app/imports") {
+    document.title = t("side_imports") + " — NEXORA OS";
+    const prev = STATE.importPreview;
+    const hist = STATE.importHistory || [];
+    root.innerHTML = renderSectionError("/app/imports") + `
+      <div class="sec-head"><h1>${escHtml(t("imp_title"))}</h1><span class="badge ok">Preview-First Safe Import</span></div>
+      <div class="card" style="margin-bottom:16px">
+        <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">${escHtml(t("imp_sub"))}</p>
+        <div class="grid-2">
+          <div class="field"><label for="impTargetSel">${escHtml(t("imp_target"))}</label>
+            <select id="impTargetSel" onchange="STATE.importTarget=this.value">
+              <option value="customers" ${STATE.importTarget==="customers"?"selected":""}>Customers (CRM)</option>
+              <option value="leads" ${STATE.importTarget==="leads"?"selected":""}>Leads (CRM)</option>
+              <option value="invoices" ${STATE.importTarget==="invoices"?"selected":""}>Invoices (Finance)</option>
+              <option value="finance_records" ${STATE.importTarget==="finance_records"?"selected":""}>Finance Records (P&amp;L)</option>
+            </select>
+          </div>
+          <div class="field"><label for="impFileInp">${escHtml(t("imp_file"))}</label><input id="impFileInp" type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx,.txt" /></div>
+        </div>
+        <div class="field"><label for="impPasteInp">${escHtml(t("imp_paste"))}</label><textarea id="impPasteInp" rows="3" placeholder="e.g. Rohan Verma, Acme Corp, rohan@acme.in, +91-9876543210"></textarea></div>
+        <button class="btn btn-primary" ${STATE.importLoading ? "disabled" : ""} onclick="previewImportFromUi()">${escHtml(STATE.importLoading ? "Extracting..." : t("imp_preview_btn"))}</button>
+      </div>
+      ${prev ? `<div class="card" style="margin-bottom:16px;border-color:var(--accent)">
+        <div class="sec-head">
+          <div><strong>Preview Batch #${prev.batch_id}</strong> <span class="badge">${escHtml(prev.target_type)}</span> <span class="badge ok">${prev.total_rows} rows</span></div>
+          <button class="btn btn-primary" onclick="confirmImportFromUi()">${escHtml(t("imp_confirm_btn"))}</button>
+        </div>
+        ${(prev.meta?.warnings || []).length ? `<div class="alert-box" style="margin-bottom:10px">${prev.meta.warnings.map(w => escHtml(w)).join(" • ")}</div>` : ""}
+        <div style="overflow:auto"><table><thead><tr><th>Skip</th><th>Source</th><th>Fields (Editable)</th><th>Confidence / Status</th></tr></thead><tbody>
+          ${(prev.rows || []).map((row, i) => `<tr>
+            <td><input type="checkbox" ${row.exclude ? "checked" : ""} onchange="toggleImportRowExclude(${i}, this.checked)" aria-label="Skip row ${i+1}" /></td>
+            <td><div style="font-size:12px">${escHtml(row.source_ref || "")}</div></td>
+            <td><div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(row.fields || {}).map(([k, v]) => `<label style="font-size:11px;display:flex;flex-direction:column;gap:2px">${escHtml(k)}<input style="width:140px;padding:4px 6px;font-size:12px" value="${escHtml(v ?? "")}" onchange="updateImportPreviewField(${i}, '${escHtml(k)}', this.value)" /></label>`).join("")}</div></td>
+            <td>
+              <span class="badge ${row.confidence >= 0.8 ? "ok" : "warn"}">${Math.round((row.confidence || 0) * 100)}%</span>
+              ${row.duplicate_status ? `<div style="font-size:11.5px;color:var(--warn);margin-top:4px">${escHtml(row.duplicate_note || row.duplicate_status)}</div>` : ""}
+              ${(row.errors || []).length ? `<div style="font-size:11.5px;color:var(--danger);margin-top:4px">${row.errors.map(e => escHtml(e)).join("; ")}</div>` : ""}
+            </td>
+          </tr>`).join("")}
+        </tbody></table></div>
+      </div>` : ""}
+      <div class="card">
+        <h2 style="font-size:15px;margin-bottom:10px">${escHtml(t("imp_history"))}</h2>
+        ${hist.length ? `<table><thead><tr><th>ID</th><th>Target</th><th>Source</th><th>Status</th><th>Counts</th><th></th></tr></thead><tbody>${hist.map(b => `<tr>
+          <td>#${b.id}</td><td>${escHtml(b.target_type)}</td><td>${escHtml(b.source_filename || b.source_type)}</td>
+          <td><span class="badge ${b.status==="committed"?"ok":"warn"}">${escHtml(b.status)}</span></td>
+          <td>${b.imported_count} imported / ${b.skipped_count} skipped / ${b.failed_count} failed</td>
+          <td><button class="btn btn-danger" onclick="deleteImportBatchFromUi(${b.id})">${escHtml(t("imp_delete_btn"))}</button></td>
+        </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("imp_no_history"))}</div>`}
+      </div>`;
+  }
   else if (r === "/app/support") {
     document.title = t("side_support") + " — NEXORA OS";
     const q = STATE.supFilter.q.trim().toLowerCase();
@@ -1704,15 +2008,20 @@ function renderAppModule() {
           <td><select id="tktStatus_${tk.id}">${["OPEN","IN_PROGRESS","RESOLVED","CLOSED"].map(st => `<option value="${st}" ${tk.status===st?"selected":""}>${st}</option>`).join("")}</select></td>
           <td><select id="tktPrio_${tk.id}">${["LOW","MEDIUM","HIGH","URGENT"].map(pr => `<option value="${pr}" ${tk.priority===pr?"selected":""}>${pr}</option>`).join("")}</select></td>
           <td><input id="tktAssignee_${tk.id}" value="${escHtml(tk.assignee_email || "")}" /></td>
-          <td><button class="btn" onclick="updateTicketFromUi(${tk.id})">${escHtml(t("save_btn"))}</button></td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" onclick="updateTicketFromUi(${tk.id})">${escHtml(t("save_btn"))}</button><button class="btn" onclick="openTicketReplies(${tk.id})">${escHtml(t("sup_replies_btn"))}</button></td>
         </tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("sup_empty"))}</div>`}
+        ${STATE.activeTicketId ? `<div class="card" style="margin-top:14px;background:var(--surface-2)">
+          <div class="sec-head"><strong>${escHtml(t("sup_replies_btn"))} — Ticket #${STATE.activeTicketId}</strong><button class="btn" onclick="STATE.activeTicketId=null;renderAppModule()">Close</button></div>
+          ${STATE.ticketReplies.length ? `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">${STATE.ticketReplies.map(rp => `<div style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:13px"><span class="badge ${rp.reply_type==='status_change'?'warn':'ok'}">${escHtml(rp.reply_type)}</span> <strong>${escHtml(rp.author_email)}</strong> <span style="font-size:11.5px;color:var(--muted)">${escHtml((rp.created_at||"").slice(0,19))}</span><div style="margin-top:4px">${escHtml(rp.body)}</div></div>`).join("")}</div>` : `<div style="font-size:13px;color:var(--muted);margin-bottom:10px">No replies or status changes recorded yet.</div>`}
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="tktReplyInp_${STATE.activeTicketId}" style="flex:1;min-width:220px" placeholder="${escHtml(t("sup_reply_ph"))}" /><button class="btn btn-primary" onclick="addTicketReplyFromUi(${STATE.activeTicketId})">${escHtml(t("sup_reply_send"))}</button></div>
+        </div>` : ""}
       </div>`;
   }
   else if (r === "/app/team") {
     document.title = t("side_team") + " — NEXORA OS";
     const members = STATE.data.team || [];
     const invs = STATE.data.invitations || [];
-    root.innerHTML = `
+    root.innerHTML = renderSectionError("/app/team") + `
       <div class="sec-head"><h1>${escHtml(t("side_team"))}</h1><span class="badge ok">${members.length}</span></div>
       <div class="card" style="margin-bottom:16px">
         <h2 style="font-size:15px;margin-bottom:6px">${escHtml(t("team_invite_title"))}</h2>
