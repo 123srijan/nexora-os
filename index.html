@@ -344,15 +344,15 @@ const I18N = {
     crm_search_ph: "Search by name, company, or email...",
     proj_create: "Create Project", proj_add_btn: "Add Project", proj_list: "Workspace Projects", proj_empty: "No projects yet. Add your first project above.",
     task_create: "Create Task", task_add_btn: "Add Task", task_list: "Tasks", task_empty: "No tasks yet.",
-    fin_notice: "Finance records track internal P&L bookkeeping only. Live payment transfers are disabled, and a finance record is never treated as a verified paid invoice.",
+    fin_notice: "Finance records are workspace bookkeeping for income and expenses. NEXORA OS does not collect or verify your business customers’ payments. Your NEXORA subscription is managed separately in Trial & Billing.",
     fin_rec_title: "Finance Records (Bookkeeping P&L)", fin_add_rec: "Record Income / Expense", fin_save_rec: "Save Finance Record", fin_no_rec: "No finance records yet.",
     fin_inv_title: "Invoices (Manual Status Tracking)", fin_add_inv: "Create Invoice", fin_save_inv: "Create Invoice", fin_no_inv: "No invoices created yet.",
     sup_create: "Create Support Ticket", sup_save: "Create Ticket", sup_list: "Support Tickets", sup_empty: "No support tickets found.",
     team_invite_title: "Invite Team Member (Secure One-Time Invite)", team_invite_sub: "No temporary passwords are created or shared. Invitees set their own password using a one-time expiring invitation.",
     team_invite_btn: "Send Secure Invitation", team_members: "Workspace Members", team_pending: "Team Invitations", team_no_inv: "No team invitations yet.",
     team_revoke_btn: "Revoke",
-    bill_live_badge: "Live Payments Unavailable Until Configured", bill_plan_title: "Workspace Plan & 30-Day Free Trial",
-    bill_start_trial: "Start 30-Day Growth Trial (No Card)", bill_sandbox_btn: "Run Sandbox Checkout Test (Razorpay)", bill_cancel_btn: "Cancel Plan",
+    bill_live_badge: "Subscription Checkout Unavailable Until Configured", bill_plan_title: "Workspace Plan & 30-Day Free Trial",
+    bill_start_trial: "Start 30-Day Growth Trial (No Card)", bill_sandbox_btn: "Test NEXORA subscription checkout (Razorpay sandbox)", bill_cancel_btn: "Cancel Plan",
     bill_history: "Billing History & Receipts", bill_no_inv: "No billing invoices recorded yet.",
     sec_title: "Sign-In Providers & Account Security", sec_methods: "Connected Sign-In Methods", sec_providers: "Provider Availability & Admin Setup",
     sec_env_note: "Administrators configure providers using server environment variables only. Never place secrets in browser code.",
@@ -360,8 +360,8 @@ const I18N = {
     save_btn: "Save", search_label: "Search", status_label: "Status", priority_label: "Priority", assignee_label: "Assignee Email", due_date_label: "Due Date", role_label: "Role", dept_label: "Department",
     side_imports: "Import Center",
     fin_rec_income: "Recorded Bookkeeping Income", fin_rec_expenses: "Recorded Expenses", fin_net_pnl: "Net Recorded P&L",
-    fin_open_pipe: "Open Invoices & Pipeline", fin_verified_coll: "Provider-Verified Collections",
-    fin_verified_note: "Live payments disabled (₹0 verified)", fin_export_csv: "Export CSV", fin_date_apply: "Apply Dates",
+    fin_open_pipe: "Open Invoices & Pipeline", fin_verified_coll: "NEXORA Subscription",
+    fin_verified_note: "Manage your NEXORA plan in Trial & Billing.", fin_export_csv: "Export CSV", fin_date_apply: "Apply Dates",
     crm_edit_btn: "Edit", crm_cancel_btn: "Cancel", crm_convert_btn: "Convert to Customer",
     crm_dups_title: "Duplicate Email Review (Owner-Confirmed Merge)", crm_dups_none: "No duplicate customer emails found in this workspace.",
     crm_merge_btn: "Merge into Primary", crm_phone_label: "Phone", crm_notes_label: "Notes",
@@ -421,15 +421,15 @@ const I18N = {
     crm_search_ph: "नाम, कंपनी या ईमेल से खोजें...",
     proj_create: "प्रोजेक्ट बनाएं", proj_add_btn: "प्रोजेक्ट जोड़ें", proj_list: "वर्कस्पेस प्रोजेक्ट्स", proj_empty: "अभी कोई प्रोजेक्ट नहीं है। ऊपर अपना पहला प्रोजेक्ट जोड़ें।",
     task_create: "कार्य बनाएं", task_add_btn: "कार्य जोड़ें", task_list: "कार्य सूची", task_empty: "अभी कोई कार्य नहीं है।",
-    fin_notice: "वित्त रिकॉर्ड केवल आंतरिक बहीखाता (P&L) के लिए हैं। लाइव भुगतान ट्रांसफर बंद हैं, और किसी वित्त रिकॉर्ड को सत्यापित भुगतान किया गया बिल नहीं माना जाता।",
+    fin_notice: "वित्त रिकॉर्ड आपके वर्कस्पेस में आय और व्यय का हिसाब रखने के लिए हैं। NEXORA OS आपके व्यावसायिक ग्राहकों से भुगतान नहीं लेता या सत्यापित नहीं करता। आपकी NEXORA सदस्यता अलग से ट्रायल और बिलिंग में प्रबंधित होती है।",
     fin_rec_title: "वित्त रिकॉर्ड (आंतरिक P&L बहीखाता)", fin_add_rec: "आय / व्यय दर्ज करें", fin_save_rec: "वित्त रिकॉर्ड सहेजें", fin_no_rec: "अभी कोई वित्त रिकॉर्ड नहीं है।",
     fin_inv_title: "इनवॉइस / बिल (मैन्युअल स्थिति ट्रैकिंग)", fin_add_inv: "इनवॉइस बनाएं", fin_save_inv: "इनवॉइस बनाएं", fin_no_inv: "अभी कोई इनवॉइस नहीं है।",
     sup_create: "सपोर्ट टिकट बनाएं", sup_save: "टिकट बनाएं", sup_list: "सपोर्ट टिकट", sup_empty: "कोई सपोर्ट टिकट नहीं मिला।",
     team_invite_title: "टीम सदस्य को आमंत्रित करें (सुरक्षित वन-टाइम आमंत्रण)", team_invite_sub: "कोई अस्थायी पासवर्ड नहीं बनाया या साझा किया जाता। आमंत्रित सदस्य सीमित समय के आमंत्रण से अपना पासवर्ड खुद सेट करते हैं।",
     team_invite_btn: "सुरक्षित आमंत्रण भेजें", team_members: "वर्कस्पेस सदस्य", team_pending: "टीम आमंत्रण", team_no_inv: "अभी कोई टीम आमंत्रण नहीं है।",
     team_revoke_btn: "रद्द करें",
-    bill_live_badge: "कॉन्फ़िगर होने तक लाइव भुगतान अनुपलब्ध", bill_plan_title: "वर्कस्पेस प्लान और 30-दिन निःशुल्क ट्रायल",
-    bill_start_trial: "30-दिन ग्रोथ ट्रायल शुरू करें (बिना कार्ड)", bill_sandbox_btn: "सैंडबॉक्स चेकआउट परीक्षण चलाएं (Razorpay)", bill_cancel_btn: "प्लान रद्द करें",
+    bill_live_badge: "सदस्यता चेकआउट कॉन्फ़िगर होने तक अनुपलब्ध", bill_plan_title: "वर्कस्पेस प्लान और 30-दिन निःशुल्क ट्रायल",
+    bill_start_trial: "30-दिन ग्रोथ ट्रायल शुरू करें (बिना कार्ड)", bill_sandbox_btn: "NEXORA सदस्यता चेकआउट का परीक्षण करें (Razorpay सैंडबॉक्स)", bill_cancel_btn: "प्लान रद्द करें",
     bill_history: "बिलिंग इतिहास और रसीदें", bill_no_inv: "अभी तक कोई बिलिंग रसीद दर्ज नहीं है।",
     sec_title: "साइन-इन प्रदाता और खाता सुरक्षा", sec_methods: "जुड़े साइन-इन तरीके", sec_providers: "प्रदाता उपलब्धता और एडमिन सेटअप",
     sec_env_note: "एडमिनिस्ट्रेटर प्रदाताओं को केवल सर्वर एनवायरनमेंट वेरिएबल्स से कॉन्फ़िगर करते हैं। ब्राउज़र कोड में कभी सीक्रेट न रखें।",
@@ -437,8 +437,8 @@ const I18N = {
     save_btn: "सहेजें", search_label: "खोजें", status_label: "स्थिति", priority_label: "प्राथमिकता", assignee_label: "असाइनी ईमेल", due_date_label: "नियत तिथि", role_label: "भूमिका", dept_label: "विभाग",
     side_imports: "इम्पोर्ट सेंटर",
     fin_rec_income: "दर्ज बहीखाता आय", fin_rec_expenses: "दर्ज व्यय", fin_net_pnl: "शुद्ध दर्ज लाभ-हानि (P&L)",
-    fin_open_pipe: "बकाया इनवॉइस और पाइपलाइन", fin_verified_coll: "प्रदाता-सत्यापित संग्रह",
-    fin_verified_note: "लाइव भुगतान बंद हैं (₹0 सत्यापित)", fin_export_csv: "CSV निर्यात करें", fin_date_apply: "तिथि लागू करें",
+    fin_open_pipe: "बकाया इनवॉइस और पाइपलाइन", fin_verified_coll: "NEXORA सदस्यता",
+    fin_verified_note: "अपना NEXORA प्लान ट्रायल और बिलिंग में देखें।", fin_export_csv: "CSV निर्यात करें", fin_date_apply: "तिथि लागू करें",
     crm_edit_btn: "संपादित करें", crm_cancel_btn: "रद्द करें", crm_convert_btn: "ग्राहक में बदलें",
     crm_dups_title: "डुप्लीकेट ईमेल समीक्षा (ओनर-पुष्टि मर्ज)", crm_dups_none: "इस वर्कस्पेस में कोई डुप्लीकेट ग्राहक ईमेल नहीं मिला।",
     crm_merge_btn: "मुख्य में मर्ज करें", crm_phone_label: "फ़ोन", crm_notes_label: "नोट्स",
@@ -1611,7 +1611,7 @@ function renderAppModule() {
     const recExp = STATE.demoLoaded ? d.finance.filter(x => (x.record_type || x.type) === "EXPENSE").reduce((a, x) => a + x.amount, 0) : (s?.recorded_expenses ?? s?.expenses ?? 0);
     const netPnl = STATE.demoLoaded ? (recInc - recExp) : (s?.net_recorded_pnl ?? s?.net_profit ?? 0);
     const openPipe = STATE.demoLoaded ? 0 : (s?.open_invoices_and_pipeline ?? 0);
-    const verifiedColl = STATE.demoLoaded ? 0 : (s?.provider_verified_collections ?? 0);
+    const subscriptionState = `${STATE.trial.plan_id || "starter"} (${STATE.trial.status || "active"})`;
     const isEmpty = !custCount && !leadCount && !projCount && !recInc && !recExp;
     root.innerHTML = trialHtml + renderSectionError("/app/dashboard") + `
       <div class="sec-head">
@@ -1636,7 +1636,7 @@ function renderAppModule() {
       </div>
       <div class="grid-2" style="margin-bottom:16px">
         <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_open_pipe"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(openPipe).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">Open invoices: ₹${Number(s?.pending_invoices_amount || 0).toLocaleString("en-IN")} • Active pipeline: ₹${Number(s?.sales_pipeline_value || 0).toLocaleString("en-IN")}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_verified_coll"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(verifiedColl).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--warn);margin-top:4px">${escHtml(t("fin_verified_note"))}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_verified_coll"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${escHtml(subscriptionState)}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">${escHtml(t("fin_verified_note"))}</div></div>
       </div>
       <div class="card"><h2 style="font-size:16px;margin-bottom:10px">${escHtml(t("w_checklist"))}</h2>
         <div style="display:flex;flex-direction:column;gap:8px;font-size:13.5px">
