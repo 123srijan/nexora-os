@@ -197,7 +197,7 @@ app.add_middleware(
 rate_limiter = SlidingWindowRateLimiter(max_requests=240, window_seconds=60)
 UPLOAD_ROOT = Path(__file__).resolve().parent / "uploads"
 UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
-FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+FRONTEND_INDEX = Path(__file__).resolve().parent / "index.html"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
@@ -2229,7 +2229,7 @@ class PublicContactReq(BaseModel):
 
 
 def _serve_frontend_html() -> Response:
-    p = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+    p = Path(__file__).resolve().parent / "index.html"
     if p.exists():
         return Response(content=p.read_text(encoding="utf-8"), media_type="text/html")
     return Response(content="<h1>NEXORA OS v6.0</h1>", media_type="text/html")
