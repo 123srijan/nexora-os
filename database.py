@@ -526,7 +526,7 @@ def _ensure_v6_4_columns(conn) -> None:
         if "email_normalized" not in l_cols:
             conn.execute("ALTER TABLE leads ADD COLUMN email_normalized TEXT NOT NULL DEFAULT ''")
     conn.execute("UPDATE customers SET email_normalized = LOWER(TRIM(email)) WHERE email != '' AND (email_normalized IS NULL OR email_normalized = '')")
-    conn.execute("UPDATE leads SET email_normalized = LOWER(TRIM(contact)) WHERE contact LIKE '%@%' AND (email_normalized IS NULL OR email_normalized = '')")
+    conn.execute("UPDATE leads SET email_normalized = LOWER(TRIM(contact)) WHERE contact LIKE '%%@%%' AND (email_normalized IS NULL OR email_normalized = '')")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_customers_org_email_norm ON customers(org_id, email_normalized)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_leads_org_email_norm ON leads(org_id, email_normalized)")
 
