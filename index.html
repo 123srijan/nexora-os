@@ -1888,7 +1888,7 @@ function renderAppModule() {
       </div>
       <div class="grid-2" style="margin-bottom:16px">
         <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_open_pipe"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(pnl.open_invoices_and_pipeline || 0).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">Open invoices: ₹${Number(pnl.open_invoices_amount || 0).toLocaleString("en-IN")} • Pipeline: ₹${Number(pnl.sales_pipeline_value || 0).toLocaleString("en-IN")}</div></div>
-        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_verified_coll"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">₹${Number(pnl.provider_verified_collections || 0).toLocaleString("en-IN")}</div><div style="font-size:12px;color:var(--warn);margin-top:4px">${escHtml(t("fin_verified_note"))}</div></div>
+        <div class="card"><div style="font-size:12.5px;color:var(--muted)">${escHtml(t("fin_verified_coll"))}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${escHtml(STATE.trial.plan_id || "starter")} (${escHtml(STATE.trial.status || "active")})</div><div style="font-size:12px;color:var(--muted);margin-top:4px">${escHtml(t("fin_verified_note"))}</div></div>
       </div>
       <div class="grid-2" style="margin-bottom:16px">
         <div class="card">
@@ -1912,7 +1912,7 @@ function renderAppModule() {
         </div>
       </div>
       <div class="card" style="margin-bottom:16px">
-        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("fin_rec_title"))}</h2><span class="badge">Ledger Only — Not Payment Verification</span></div>
+        <div class="sec-head"><h2 style="font-size:15px">${escHtml(t("fin_rec_title"))}</h2><span class="badge">Workspace bookkeeping</span></div>
         ${records.length ? `<table><thead><tr><th>Type</th><th>Category</th><th>Amount</th><th>Date</th></tr></thead><tbody>${records.map(rec => `<tr><td><span class="badge">${escHtml(rec.record_type)}</span></td><td>${escHtml(rec.category)}</td><td>₹${Number(rec.amount).toLocaleString("en-IN")}</td><td>${escHtml(rec.record_date || "")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">${escHtml(t("fin_no_rec"))}</div>`}
       </div>
       <div class="card">
