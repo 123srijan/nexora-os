@@ -2732,6 +2732,11 @@ def oauth_callback(
     error: str = "",
     format: str = "",
 ):
+    def oauth_failure(status_code: int, error_code: str, detail: str):
+        if format == "json":
+            raise HTTPException(status_code=status_code, detail=detail)
+        return RedirectResponse(url=f"/login?oauth_error={error_code}", status_code=302)
+
     if provider not in ("google", "facebook"):
         raise HTTPException(status_code=404, detail="Unsupported OAuth provider.")
     if error:
@@ -2739,7 +2744,7 @@ def oauth_callback(
             raise HTTPException(status_code=400, detail=f"Sign-in cancelled or denied by {provider}.")
         return RedirectResponse(url=f"/login?oauth_error={provider}_denied", status_code=302)
     if not code or not state:
-        raise HTTPException(status_code=400, detail="Missing OAuth code or state parameter.")
+        return oauth_failure(400, "missing_parameters", "Missing OAuth code or state parameter.")
 
     conn = database.get_conn()
     try:
@@ -2748,12 +2753,12 @@ def oauth_callback(
             (state, provider),
         ).fetchone()
         if not st_row:
-            raise HTTPException(status_code=400, detail="Invalid or already-used OAuth state.")
+            return oauth_failure(400, "state_invalid", "Invalid or already-used OAuth state. Start Google sign-in again.")
         # Consume state immediately (single-use)
         conn.execute("DELETE FROM oauth_states WHERE state_token = ?", (state,))
         conn.commit()
         if auth_providers.is_expired(st_row["expires_at"]):
-            raise HTTPException(status_code=400, detail="OAuth sign-in session expired. Please try again.")
+            return oauth_failure(400, "state_expired", "OAuth sign-in session expired. Please try again.")
 
         redirect_uri = st_row["redirect_uri"] or (
             auth_providers.get_google_redirect_uri() if provider == "google" else auth_providers.get_facebook_redirect_uri()
@@ -2765,7 +2770,7 @@ def oauth_callback(
                 tok_resp = auth_providers.exchange_google_code(code, st_row["code_verifier"] or "", redirect_uri)
                 claims = auth_providers.verify_google_id_token(tok_resp["id_token"], st_row["nonce"] or "")
             except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc))
+                return oauth_failure(400, "provider_exchange", str(exc))
             method_type = "google_oauth"
             subject_hash = auth_providers.hash_identifier(claims["sub"], "google_sub")
             email = claims["email"]
@@ -2776,7 +2781,7 @@ def oauth_callback(
             try:
                 fb = auth_providers.exchange_and_verify_facebook_code(code, redirect_uri)
             except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc))
+                return oauth_failure(400, "provider_exchange", str(exc))
             method_type = "facebook_oauth"
             subject_hash = auth_providers.hash_identifier(fb["fb_user_id"], "facebook_sub")
             email = fb["email"]

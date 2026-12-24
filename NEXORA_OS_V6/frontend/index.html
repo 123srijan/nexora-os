@@ -810,7 +810,16 @@ function showAuthAlert(msg) {
 function renderAuth(route) {
   const root = document.getElementById("authRoot");
   const p = STATE.authProviders;
-  const notice = STATE.authNotice || "";
+  const oauthError = route === "/login" ? new URLSearchParams(window.location.search).get("oauth_error") : "";
+  const oauthNotice = {
+    state_invalid: "That sign-in attempt expired or was already used. Start Google sign-in again.",
+    state_expired: "That sign-in attempt expired. Start Google sign-in again.",
+    missing_parameters: "Google did not return a complete sign-in response. Please try again.",
+    provider_exchange: "Google could not complete sign-in. Please try again. If this repeats, contact the workspace administrator.",
+    google_denied: "Google sign-in was cancelled. You can try again.",
+    facebook_denied: "Facebook sign-in was cancelled. You can try again."
+  }[oauthError] || "";
+  const notice = STATE.authNotice || oauthNotice;
   STATE.authNotice = "";
 
   if (route === "/register") {
