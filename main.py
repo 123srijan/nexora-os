@@ -2122,7 +2122,7 @@ async def websocket_events(ws: WebSocket, token: str = ""):
 
 @app.get("/manifest.json", include_in_schema=False)
 def serve_pwa_manifest():
-    p = Path(__file__).resolve().parent.parent / "frontend" / "manifest.json"
+    p = Path(__file__).resolve().parent / "manifest.json"
     if p.exists():
         return JSONResponse(content=json.loads(p.read_text(encoding="utf-8")))
     return JSONResponse(content={"name": "NEXORA OS", "short_name": "NEXORA", "start_url": "/", "display": "standalone"})
@@ -2130,14 +2130,14 @@ def serve_pwa_manifest():
 
 @app.get("/sw.js", include_in_schema=False)
 def serve_service_worker():
-    p = Path(__file__).resolve().parent.parent / "frontend" / "sw.js"
+    p = Path(__file__).resolve().parent / "sw.js"
     code = p.read_text(encoding="utf-8") if p.exists() else "self.addEventListener('install',()=>self.skipWaiting());"
     return Response(content=code, media_type="application/javascript")
 
 
 @app.get("/favicon.svg", include_in_schema=False)
 def serve_favicon():
-    p = Path(__file__).resolve().parent.parent / "frontend" / "favicon.svg"
+    p = Path(__file__).resolve().parent / "favicon.svg"
     svg = p.read_text(encoding="utf-8") if p.exists() else "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='#7c5cff'/></svg>"
     return Response(content=svg, media_type="image/svg+xml")
 
@@ -2233,7 +2233,7 @@ class PublicContactReq(BaseModel):
 
 
 def _serve_frontend_html() -> Response:
-    p = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+    p = FRONTEND_INDEX
     if p.exists():
         return Response(content=p.read_text(encoding="utf-8"), media_type="text/html")
     return Response(content="<h1>NEXORA OS v6.0</h1>", media_type="text/html")
