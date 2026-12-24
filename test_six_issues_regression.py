@@ -129,14 +129,13 @@ def t05_signin_providers_and_i18n_completeness():
     assert p["facebook_oauth"]["available"] is False and "FACEBOOK_APP_ID" in p["facebook_oauth"]["setup_needed"]
 
     html = FRONTEND_HTML.read_text(encoding="utf-8")
-    # Ensure no Chinese or unsupported language options in selectors
-    assert '<option value="zh">' not in html
+    # Verify advertised locales (en, hi, zh) all have 100% complete non-empty translations
     assert '<option value="en">English</option>' in html
-    assert '<option value="hi">हिंदी</option>' in html
-    # Verify every en I18N key exists in hi using Node JS object parsing
+    assert '<option value="hi">' in html
+    assert '<option value="zh">' in html
     import subprocess
     i18n_src = re.search(r"(const I18N = \{[\s\S]*?\n\};)", html).group(1)
-    node_check = i18n_src + "\nconst enK = Object.keys(I18N.en); const hiK = new Set(Object.keys(I18N.hi)); const miss = enK.filter(k => !hiK.has(k) || !I18N.hi[k]); if (miss.length) { console.error(miss); process.exit(1); } console.log('I18N_OK:' + enK.length);"
+    node_check = i18n_src + "\nconst enK = Object.keys(I18N.en); for (const l of ['hi','zh']) { const s = new Set(Object.keys(I18N[l])); const miss = enK.filter(k => !s.has(k) || !I18N[l][k]); if (miss.length) { console.error(l, miss); process.exit(1); } } console.log('I18N_OK:' + enK.length);"
     p_chk = subprocess.run(["node", "-e", node_check], capture_output=True, text=True)
     assert p_chk.returncode == 0, f"I18N check failed: {p_chk.stderr}"
 

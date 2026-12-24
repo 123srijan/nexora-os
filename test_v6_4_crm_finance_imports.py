@@ -315,6 +315,63 @@ run_test("05_bulk_import_center_csv_xlsx_pdf_text_and_security", t05_bulk_import
 run_test("06_support_desk_replies_and_status_history", t06_support_replies_and_history)
 run_test("07_admin_diagnostics_rbac_and_minimal_health", t07_admin_diagnostics_rbac)
 
+
+# 8. Client-facing 11-gap verification + create->save->reload persistence across workspaces
+def t08_client_gaps_and_persistence_reload():
+    html = (BACKEND_DIR.parent / "frontend" / "index.html").read_text(encoding="utf-8")
+    # Gap 1: Terms & Privacy are distinct and include owner-review placeholders
+    assert 'else if (path === "/privacy")' in html and 'else if (path === "/terms")' in html
+    assert "[OWNER REVIEW PLACEHOLDER:" in html
+    assert "not approved legal advice" in html
+    # Gap 2 & 3: No "Provider-Verified Collections" UI wording; manual PAID label present; disabled subscription checkout
+    assert "Provider-Verified Collections" not in html
+    assert "PAID (Manual Bookkeeping Only)" in html
+    assert "NEXORA OS workspace subscriptions only" in html
+    # Gap 4: Honest unconfigured invite messaging
+    h1, _ = _register_owner("persist_a@v64test.local", "Persist WS A")
+    h2, _ = _register_owner("persist_b@v64test.local", "Persist WS B")
+    inv_r = client.post("/api/team/invitations", headers=h1, json={"full_name": "Teammate A", "email": "tm_a@v64test.local", "role": "member"})
+    assert inv_r.status_code == 201
+    inv_d = inv_r.json()
+    assert inv_d["email_sent"] is False
+    assert "NOT sent" in inv_d["message"]
+    assert "token" not in inv_d and "password" not in inv_d
+    # Gap 5: Storage durability truthful in both /api/storage/status and /api/documents/upload
+    st = client.get("/api/storage/status", headers=h1).json()
+    assert st["backend"] == "local_ephemeral" and st["durable_across_deploys"] is False
+    up = client.post("/api/documents/upload", headers=h1, files={"file": ("note.txt", b"hello nexora", "text/plain")})
+    assert up.status_code == 201 and up.json()["durable_across_deploys"] is False
+    # Gap 6: Cold start banner present
+    assert 'id="coldStartBanner"' in html
+    # Gap 10: Complete EN, HI, ZH locales present
+    assert '<option value="zh">' in html
+    # Gap 11: Create -> save -> reload persistence & strict workspace isolation
+    assert client.post("/api/customers", headers=h1, json={"name": "WS A Client", "email": "wsa@client.in"}).status_code == 201
+    assert client.post("/api/projects", headers=h1, json={"name": "WS A Project"}).status_code == 201
+    assert client.post("/api/tasks", headers=h1, json={"title": "WS A Task"}).status_code == 201
+    assert client.post("/api/finance/records", headers=h1, json={"record_type": "INCOME", "category": "Retainer", "amount": 10000}).status_code == 201
+    assert client.post("/api/invoices", headers=h1, json={"customer_name": "WS A Client", "amount": 5000, "due_date": "2026-09-01"}).status_code == 201
+    assert client.post("/api/support/tickets", headers=h1, json={"customer_name": "WS A Client", "subject": "WS A Ticket"}).status_code == 201
+
+    # Reload via fresh GET calls on WS A -> all records persisted
+    assert len(client.get("/api/customers", headers=h1).json()) == 1
+    assert len(client.get("/api/projects", headers=h1).json()) == 1
+    assert len(client.get("/api/tasks", headers=h1).json()) == 1
+    assert len(client.get("/api/finance/pnl", headers=h1).json()["records"]) == 1
+    assert len(client.get("/api/invoices", headers=h1).json()) == 1
+    assert len(client.get("/api/support/tickets", headers=h1).json()) == 1
+
+    # WS B must see ZERO records from WS A (strict tenant isolation)
+    assert len(client.get("/api/customers", headers=h2).json()) == 0
+    assert len(client.get("/api/projects", headers=h2).json()) == 0
+    assert len(client.get("/api/tasks", headers=h2).json()) == 0
+    assert len(client.get("/api/finance/pnl", headers=h2).json()["records"]) == 0
+    assert len(client.get("/api/invoices", headers=h2).json()) == 0
+    assert len(client.get("/api/support/tickets", headers=h2).json()) == 0
+
+
+run_test("08_client_gaps_and_persistence_reload", t08_client_gaps_and_persistence_reload)
+
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 print(f"\nNEXORA OS v6.4 Verification Summary: {passed}/{len(RESULTS)} passed")
 _TMP.cleanup()

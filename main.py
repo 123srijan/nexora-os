@@ -197,7 +197,7 @@ app.add_middleware(
 rate_limiter = SlidingWindowRateLimiter(max_requests=240, window_seconds=60)
 UPLOAD_ROOT = Path(__file__).resolve().parent / "uploads"
 UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
-FRONTEND_INDEX = Path(__file__).resolve().parent / "index.html"
+FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
@@ -1466,7 +1466,11 @@ async def upload_document(
         )
         write_audit(conn, user["org_id"], user["email"], "DOCUMENT_UPLOADED", f"{folder}/{safe_name}")
         conn.commit()
-        return dict(conn.execute("SELECT id, folder, filename, mime_type, size_bytes, customer_id, project_id, uploaded_by, created_at FROM documents WHERE id = ?", (cur.lastrowid,)).fetchone())
+        doc_row = dict(conn.execute("SELECT id, folder, filename, mime_type, size_bytes, customer_id, project_id, uploaded_by, created_at FROM documents WHERE id = ?", (cur.lastrowid,)).fetchone())
+        st_info = STORAGE_SVC.status()
+        doc_row["storage_backend"] = st_info["backend"]
+        doc_row["durable_across_deploys"] = st_info["durable_across_deploys"]
+        return doc_row
     finally:
         conn.close()
 
@@ -2229,7 +2233,7 @@ class PublicContactReq(BaseModel):
 
 
 def _serve_frontend_html() -> Response:
-    p = Path(__file__).resolve().parent / "index.html"
+    p = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
     if p.exists():
         return Response(content=p.read_text(encoding="utf-8"), media_type="text/html")
     return Response(content="<h1>NEXORA OS v6.0</h1>", media_type="text/html")
