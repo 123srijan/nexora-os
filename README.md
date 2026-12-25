@@ -1,18 +1,21 @@
-NEXORA OS v6.0
-A unified business operating system for growing teams
-NEXORA OS brings customer management, projects, finance, support, and AI tools together in one workspace.
+### NEXORA OS v6.0
 
-Visit the live application
-Platform overview
-- Public website: 12 pages introducing the product and its features.
-- Authentication: 5 account and sign-in pages.
-- Onboarding: Guided setup across 9 steps.
-- Customer workspace: 12 navigation groups with 44 views.
-Technology and capabilities
-- Backend: FastAPI with PostgreSQL for production. Production requires DATABASE_URL and does not silently fall back to SQLite.
-- Data and access: Versioned database migrations, multi-organization workspaces, and five-tier role-based access control.
-- Security: Enforced two-factor authentication and account security controls.
-- AI and collaboration: Six specialized AI agents and real-time updates using WebSockets.
-- Progressive Web App: Installable PWA support for a more app-like experience.
-Deployment
-NEXORA OS includes deployment configurations for Render and Oracle Cloud Always Free, including Docker Compose and Caddy setup files.
+[Visit the live NEXORA OS website](https://nexora-os-qqx5.onrender.com/)
+
+A SaaS business operating system designed to bring customer management, projects, finance, support, and AI tools into one workspace.
+
+**Product experience**
+- 12-page public website and a five-page animated authentication suite
+- Guided nine-step onboarding
+- Authenticated customer workspace with 12 navigation groups and 44 views
+
+**Platform**
+- FastAPI backend with PostgreSQL configured through `DATABASE_URL`
+- Three versioned database migrations
+- Multi-organization switching and five-tier role-based access control
+- Enforced two-factor authentication
+- Six specialized AI agents, WebSockets, and PWA support
+
+**Deployment**
+- Render configuration in `render.yaml`
+- Oracle Cloud deployment files in `infra/docker-compose.yml` and `Caddyfile`
