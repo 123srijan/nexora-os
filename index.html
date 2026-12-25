@@ -12,6 +12,24 @@
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <title>NEXORA OS — Unified Business Operating System</title>
+<script data-ga4="consent-init">
+  window.NEXORA_GA_ID = "G-K4Z921854R";
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){ window.dataLayer.push(arguments); }
+  gtag("consent", "default", {
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+    analytics_storage: "denied"
+  });
+  gtag("js", new Date());
+  gtag("config", "G-K4Z921854R", {
+    send_page_view: false,
+    anonymize_ip: true,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false
+  });
+</script>
 <style>
   /* ==================== 9 NAMED WCAG 2.2 AA/AAA THEMES ==================== */
   :root, [data-theme="obsidian-dark"] {
@@ -205,6 +223,13 @@
   <span id="coldStartMsg">Waking up the server (Render cold starts can take 30–60 seconds). Please wait…</span>
   <button class="btn" style="padding:5px 10px" onclick="window.location.reload()">Retry</button>
 </div>
+<div id="analyticsConsentBanner" role="dialog" aria-label="Analytics Consent" style="display:none;position:fixed;bottom:16px;right:16px;z-index:75;max-width:460px;width:calc(100% - 32px);background:var(--bg-card);border:1px solid var(--border-strong);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);font-size:13px">
+  <div id="gaBannerText" style="color:var(--muted);line-height:1.5;margin-bottom:10px"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+    <button class="btn" style="padding:6px 12px" id="gaDeclineBtn" onclick="setAnalyticsConsent('denied')">Decline</button>
+    <button class="btn btn-primary" style="padding:6px 12px" id="gaAcceptBtn" onclick="setAnalyticsConsent('granted')">Accept Analytics</button>
+  </div>
+</div>
 
 <!-- ==================== PUBLIC WEBSITE ==================== -->
 <div id="surface-public" class="surface active">
@@ -375,7 +400,8 @@ const I18N = {
     imp_target: "Import Target", imp_file: "Upload File (PDF, JPG/PNG, CSV, XLSX, TXT)", imp_paste: "Or Paste Text / Records",
     imp_preview_btn: "Preview Extraction (Does Not Save)", imp_confirm_btn: "Confirm & Import Selected Rows",
     imp_history: "Import History", imp_no_history: "No import batches yet.", imp_delete_btn: "Delete",
-    retry_btn: "Retry", sec_err_prefix: "Some section data could not be loaded:"
+    retry_btn: "Retry", sec_err_prefix: "Some section data could not be loaded:",
+    ga_banner_text: "We use Google Analytics 4 only on public website pages to understand page visits. Private workspaces (/app/*), passwords, customer data, and financial records are never tracked.", ga_accept_btn: "Accept Analytics", ga_decline_btn: "Decline", ga_privacy_title: "Public Website Analytics (Google Analytics 4)"
   },
   hi: {
     nav_home: "होम", nav_features: "सुविधाएं", nav_pricing: "कीमतें", nav_help: "सहायता", nav_contact: "संपर्क",
@@ -452,7 +478,8 @@ const I18N = {
     imp_target: "इम्पोर्ट लक्ष्य", imp_file: "फ़ाइल अपलोड करें (PDF, JPG/PNG, CSV, XLSX, TXT)", imp_paste: "या टेक्स्ट / रिकॉर्ड पेस्ट करें",
     imp_preview_btn: "प्रीव्यू देखें (सहेजा नहीं जाएगा)", imp_confirm_btn: "पुष्टि करें और चुनी पंक्तियाँ इम्पोर्ट करें",
     imp_history: "इम्पोर्ट इतिहास", imp_no_history: "अभी तक कोई इम्पोर्ट बैच नहीं है।", imp_delete_btn: "हटाएं",
-    retry_btn: "पुनः प्रयास करें", sec_err_prefix: "इस अनुभाग का कुछ डेटा लोड नहीं हो सका:"
+    retry_btn: "पुनः प्रयास करें", sec_err_prefix: "इस अनुभाग का कुछ डेटा लोड नहीं हो सका:",
+    ga_banner_text: "हम केवल सार्वजनिक वेबसाइट पेजों पर पेज विज़िट समझने के लिए Google Analytics 4 का उपयोग करते हैं। निजी वर्कस्पेस (/app/*), पासवर्ड, ग्राहक डेटा और वित्तीय रिकॉर्ड कभी ट्रैक नहीं किए जाते।", ga_accept_btn: "एनालिटिक्स स्वीकार करें", ga_decline_btn: "अस्वीकार करें", ga_privacy_title: "सार्वजनिक वेबसाइट एनालिटिक्स (Google Analytics 4)"
   },
   zh: {
     nav_home: "首页", nav_features: "功能", nav_pricing: "定价", nav_help: "帮助", nav_contact: "联系我们",
@@ -529,7 +556,8 @@ const I18N = {
     imp_target: "导入目标", imp_file: "上传文件 (PDF, JPG/PNG, CSV, XLSX, TXT)", imp_paste: "或粘贴文本 / 记录",
     imp_preview_btn: "预览提取结果（暂不保存）", imp_confirm_btn: "确认并导入选中行",
     imp_history: "导入历史", imp_no_history: "尚无导入批次。", imp_delete_btn: "删除",
-    retry_btn: "重试", sec_err_prefix: "部分数据未能加载："
+    retry_btn: "重试", sec_err_prefix: "部分数据未能加载：",
+    ga_banner_text: "我们仅在公开网站页面使用 Google Analytics 4 统计页面访问量。绝不追踪私有工作区 (/app/*)、密码、客户信息或财务记录。", ga_accept_btn: "接受分析", ga_decline_btn: "拒绝", ga_privacy_title: "公开网站访问分析 (Google Analytics 4)"
   }
 };
 
@@ -556,6 +584,9 @@ function savePref(key, val) {
 
 const STATE = {
   lang: readPref("nexora_pref_lang", ["en", "hi", "zh"], "en"),
+  analyticsConsent: readPref("nexora_pref_analytics_consent", ["granted", "denied"], ""),
+  gaScriptLoaded: false,
+  lastTrackedPublicPath: null,
   theme: readPref("nexora_pref_theme", THEMES.map(x => x.id), "obsidian-dark"),
   authenticated: false,
   sessionChecked: false,
@@ -788,6 +819,95 @@ function setTheme(themeId) {
   if (STATE.route === "/app/settings") renderAppModule();
 }
 
+const GA_MEASUREMENT_ID = "G-K4Z921854R";
+const PUBLIC_ANALYTICS_ROUTES = new Set(["/", "/features", "/pricing", "/help", "/contact", "/privacy", "/terms"]);
+
+function normalizePublicAnalyticsPath(rawPath) {
+  let clean = String(rawPath || "/").split("?")[0].split("#")[0].trim() || "/";
+  if (clean.length > 1 && clean.endsWith("/")) clean = clean.slice(0, -1);
+  return clean;
+}
+
+function ensureGaScriptLoaded() {
+  if (STATE.gaScriptLoaded || !IS_SERVER || typeof document === "undefined") return;
+  if (!document.head || typeof document.createElement !== "function") return;
+  if (document.querySelector && document.querySelector(`script[src*="gtag/js?id=${GA_MEASUREMENT_ID}"]`)) {
+    STATE.gaScriptLoaded = true;
+    return;
+  }
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
+  document.head.appendChild(s);
+  STATE.gaScriptLoaded = true;
+}
+
+function updateConsentBannerUi() {
+  if (typeof document === "undefined") return;
+  const el = document.getElementById("analyticsConsentBanner");
+  if (!el) return;
+  const clean = normalizePublicAnalyticsPath(STATE.route);
+  const isPublic = PUBLIC_ANALYTICS_ROUTES.has(clean);
+  if (isPublic && !STATE.analyticsConsent) {
+    const txtEl = document.getElementById("gaBannerText");
+    const accEl = document.getElementById("gaAcceptBtn");
+    const decEl = document.getElementById("gaDeclineBtn");
+    if (txtEl) txtEl.textContent = t("ga_banner_text");
+    if (accEl) accEl.textContent = t("ga_accept_btn");
+    if (decEl) decEl.textContent = t("ga_decline_btn");
+    el.style.display = "block";
+  } else {
+    el.style.display = "none";
+  }
+}
+
+function setAnalyticsConsent(choice) {
+  if (choice !== "granted" && choice !== "denied") return;
+  STATE.analyticsConsent = choice;
+  savePref("nexora_pref_analytics_consent", choice);
+  if (typeof window !== "undefined" && typeof window.gtag === "function") {
+    window.gtag("consent", "update", {
+      analytics_storage: choice,
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied"
+    });
+  }
+  if (choice === "granted") {
+    ensureGaScriptLoaded();
+    STATE.lastTrackedPublicPath = null;
+    trackPublicPageView(STATE.route);
+  } else {
+    STATE.lastTrackedPublicPath = null;
+  }
+  updateConsentBannerUi();
+  if (STATE.route === "/privacy" || STATE.route === "/app/settings") renderCurrentRoute();
+}
+
+function trackPublicPageView(rawPath) {
+  const cleanPath = normalizePublicAnalyticsPath(rawPath);
+  if (!PUBLIC_ANALYTICS_ROUTES.has(cleanPath)) {
+    // Strictly exclude private workspace (/app/*), auth routes, tokens, and sensitive pages
+    STATE.lastTrackedPublicPath = null;
+    return;
+  }
+  if (STATE.analyticsConsent !== "granted") return;
+  if (STATE.lastTrackedPublicPath === cleanPath) return; // Prevent duplicate page views
+  ensureGaScriptLoaded();
+  STATE.lastTrackedPublicPath = cleanPath;
+  if (typeof window !== "undefined" && typeof window.gtag === "function") {
+    const origin = (typeof location !== "undefined" && location.origin && location.origin !== "null")
+      ? location.origin
+      : "https://nexora-os-qqx5.onrender.com";
+    window.gtag("event", "page_view", {
+      send_to: GA_MEASUREMENT_ID,
+      page_path: cleanPath,
+      page_location: origin + cleanPath,
+      page_title: typeof document !== "undefined" ? (document.title || "NEXORA OS") : "NEXORA OS"
+    });
+  }
+}
+
 function navigate(path, push = true) {
   if (!path) path = "/";
   if (path === "/app") path = "/app/dashboard";
@@ -830,6 +950,8 @@ function renderCurrentRoute() {
   } else {
     showSurface("public"); renderPublicChrome(); renderPublicPage(r);
   }
+  updateConsentBannerUi();
+  trackPublicPageView(r);
 }
 
 /* ==================== PUBLIC PAGES ==================== */
@@ -912,6 +1034,13 @@ function renderPublicPage(path) {
       <p style="color:var(--muted);font-size:14px;margin-top:6px;line-height:1.7">By default, AI agents run in local database-grounded mode without sending workspace data to an external AI model. External providers (email delivery, OAuth sign-in, SMS OTP, external AI, or subscription payment processors) are only active when explicitly configured by the administrator. <strong>[OWNER REVIEW PLACEHOLDER: List approved sub-processors, hosting regions, and data transfer safeguards.]</strong></p>
       <h2 style="font-size:16px;margin-top:14px">4. File Uploads, Retention &amp; Deletion</h2>
       <p style="color:var(--muted);font-size:14px;margin-top:6px;line-height:1.7">Cancelling a subscription or letting a trial expire does not delete your workspace database records. Uploaded binary files depend on the configured storage backend (ephemeral container storage vs. durable disk/object storage). <strong>[OWNER REVIEW PLACEHOLDER: Specify formal data retention periods, export procedures, and statutory deletion rights under applicable law.]</strong></p>
+      <h2 style="font-size:16px;margin-top:14px">5. ${escHtml(t("ga_privacy_title"))}</h2>
+      <p style="color:var(--muted);font-size:14px;margin-top:6px;line-height:1.7">When you grant consent, NEXORA OS uses Google Analytics 4 (Measurement ID <code>G-K4Z921854R</code>) strictly on public marketing pages (<code>/</code>, <code>/features</code>, <code>/pricing</code>, <code>/help</code>, <code>/contact</code>, <code>/privacy</code>, <code>/terms</code>) with IP anonymization enabled and ad personalization disabled. Private workspace routes (<code>/app/*</code>), authentication and password-reset URLs/tokens, passwords, customer records, and financial data are never sent to Google Analytics. Analytics stays disabled by default until you opt in.</p>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="badge ${STATE.analyticsConsent==="granted"?"ok":"warn"}">Current Analytics Preference: ${escHtml(STATE.analyticsConsent || "not set (denied by default)")}</span>
+        <button class="btn btn-primary" style="padding:6px 12px" onclick="setAnalyticsConsent('granted')">${escHtml(t("ga_accept_btn"))}</button>
+        <button class="btn" style="padding:6px 12px" onclick="setAnalyticsConsent('denied')">${escHtml(t("ga_decline_btn"))}</button>
+      </div>
     </div>`;
   } else if (path === "/terms") {
     document.title = t("nav_terms") + " — NEXORA OS";
@@ -970,16 +1099,7 @@ function showAuthAlert(msg) {
 function renderAuth(route) {
   const root = document.getElementById("authRoot");
   const p = STATE.authProviders;
-  const oauthError = route === "/login" ? new URLSearchParams(window.location.search).get("oauth_error") : "";
-  const oauthNotice = {
-    state_invalid: "That sign-in attempt expired or was already used. Start Google sign-in again.",
-    state_expired: "That sign-in attempt expired. Start Google sign-in again.",
-    missing_parameters: "Google did not return a complete sign-in response. Please try again.",
-    provider_exchange: "Google could not complete sign-in. Please try again. If this repeats, contact the workspace administrator.",
-    google_denied: "Google sign-in was cancelled. You can try again.",
-    facebook_denied: "Facebook sign-in was cancelled. You can try again."
-  }[oauthError] || "";
-  const notice = STATE.authNotice || oauthNotice;
+  const notice = STATE.authNotice || "";
   STATE.authNotice = "";
 
   if (route === "/register") {
@@ -2303,6 +2423,10 @@ document.getElementById("pubLangSel").value = STATE.lang;
 document.getElementById("appLangSel").value = STATE.lang;
 document.documentElement.setAttribute("data-theme", STATE.theme);
 document.documentElement.lang = STATE.lang;
+
+if (STATE.analyticsConsent === "granted" && typeof window !== "undefined" && typeof window.gtag === "function") {
+  window.gtag("consent", "update", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+}
 
 async function bootstrapApp() {
   const initialPath = (IS_SERVER && location.pathname) ? location.pathname : "/";

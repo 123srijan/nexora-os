@@ -372,6 +372,108 @@ def t08_client_gaps_and_persistence_reload():
 
 run_test("08_client_gaps_and_persistence_reload", t08_client_gaps_and_persistence_reload)
 
+
+# 9. GA4 (G-K4Z921854R) Consent Mode v2, deduplication & private-route exclusion
+def t09_ga4_consent_dedup_and_private_route_exclusion():
+    import subprocess
+    html_path = BACKEND_DIR.parent / "frontend" / "index.html"
+    node_script = f"""
+const fs = require("fs");
+const vm = require("vm");
+const html = fs.readFileSync({str(html_path)!r}, "utf8");
+const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+if (scripts.length < 2) throw new Error("Expected head GA4 script and main script");
+
+const appendedScripts = [];
+const store = {{}};
+const dummyEl = () => ({{
+  style: {{}}, textContent: "", innerHTML: "", value: "", classList: {{ add(){{}}, remove(){{}}, toggle(){{}} }},
+  setAttribute(){{}}, appendChild(c){{ appendedScripts.push(c); }}, querySelector(){{ return null; }}
+}});
+const els = {{}};
+const getEl = (id) => (els[id] = els[id] || dummyEl());
+const sandbox = {{
+  window: null,
+  document: {{
+    title: "NEXORA OS",
+    head: {{ appendChild(c) {{ appendedScripts.push(c); }} }},
+    documentElement: dummyEl(),
+    getElementById: getEl,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: (tag) => ({{ tag, async: false, src: "" }})
+  }},
+  location: {{ origin: "https://nexora-os-qqx5.onrender.com", pathname: "/", protocol: "https:", search: "" }},
+  history: {{ pushState(){{}}, replaceState(){{}} }},
+  localStorage: {{ getItem: (k) => store[k] || null, setItem: (k, v) => {{ store[k] = String(v); }} }},
+  fetch: async () => ({{ ok: false, status: 401, headers: {{ get: () => "application/json" }}, json: async () => ({{}}) }}),
+  setTimeout: () => 1, clearTimeout: () => {{}},
+  console
+}};
+sandbox.window = sandbox;
+sandbox.addEventListener = () => {{}};
+vm.createContext(sandbox);
+vm.runInContext(scripts[0], sandbox);
+
+// Verify default consent denied + send_page_view: false
+const dl = sandbox.dataLayer;
+const consentDefault = dl.find(a => a[0] === "consent" && a[1] === "default");
+const gaConfig = dl.find(a => a[0] === "config" && a[1] === "G-K4Z921854R");
+if (!consentDefault || consentDefault[2].analytics_storage !== "denied") throw new Error("Missing default denied consent");
+if (!gaConfig || gaConfig[2].send_page_view !== false) throw new Error("Missing send_page_view: false");
+
+// Extract GA helper functions from main script and run behavioral checks
+const helperMatch = scripts[1].match(/(const GA_MEASUREMENT_ID = "G-K4Z921854R";[\s\S]*?)function navigate\(/);
+if (!helperMatch) throw new Error("GA helpers not found");
+sandbox.IS_SERVER = true;
+sandbox.STATE = {{ route: "/", analyticsConsent: "", gaScriptLoaded: false, lastTrackedPublicPath: null }};
+sandbox.savePref = (k, v) => {{ store[k] = v; }};
+sandbox.t = (k) => k;
+sandbox.renderCurrentRoute = () => {{}};
+vm.runInContext(helperMatch[1], sandbox);
+
+const pageViews = () => sandbox.dataLayer.filter(a => a[0] === "event" && a[1] === "page_view");
+
+// Before consent: zero events, zero external script loads
+sandbox.trackPublicPageView("/");
+sandbox.trackPublicPageView("/features");
+if (pageViews().length !== 0) throw new Error("Fired page_view before consent");
+if (appendedScripts.length !== 0) throw new Error("Loaded gtag.js before consent");
+
+// Grant consent -> loads gtag.js once and tracks current public route "/" once
+sandbox.setAnalyticsConsent("granted");
+if (appendedScripts.length !== 1 || !appendedScripts[0].src.includes("G-K4Z921854R")) throw new Error("gtag.js not loaded on consent");
+if (pageViews().length !== 1 || pageViews()[0][2].page_path !== "/") throw new Error("Expected 1 page_view for /");
+
+// Duplicate call on "/" -> prevented
+sandbox.trackPublicPageView("/");
+sandbox.trackPublicPageView("/?utm_secret=123");
+if (pageViews().length !== 1) throw new Error("Duplicate page_view was not prevented");
+
+// Public navigation to /pricing -> fires once, strips query string
+sandbox.trackPublicPageView("/pricing?plan=growth");
+sandbox.trackPublicPageView("/pricing");
+if (pageViews().length !== 2) throw new Error("Expected 2 total page_views after /pricing");
+if (pageViews()[1][2].page_location !== "https://nexora-os-qqx5.onrender.com/pricing") throw new Error("Query string leaked into page_location");
+
+// Private workspace & auth routes -> strictly excluded (0 events)
+for (const priv of ["/app/dashboard", "/app/finance", "/app/crm", "/login", "/register", "/reset-password?token=secret123"]) {{
+  sandbox.trackPublicPageView(priv);
+}}
+if (pageViews().length !== 2) throw new Error("Private or auth route leaked to GA4!");
+
+// Withdraw consent -> blocks future public tracking
+sandbox.setAnalyticsConsent("denied");
+sandbox.trackPublicPageView("/features");
+if (pageViews().length !== 2) throw new Error("Tracked after consent was withdrawn");
+console.log("GA4_BEHAVIOR_OK");
+"""
+    res = subprocess.run(["node", "-e", node_script], capture_output=True, text=True)
+    assert res.returncode == 0 and "GA4_BEHAVIOR_OK" in res.stdout, f"GA4 Node test failed: {res.stdout} {res.stderr}"
+
+
+run_test("09_ga4_consent_dedup_and_private_route_exclusion", t09_ga4_consent_dedup_and_private_route_exclusion)
+
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 print(f"\nNEXORA OS v6.4 Verification Summary: {passed}/{len(RESULTS)} passed")
 _TMP.cleanup()

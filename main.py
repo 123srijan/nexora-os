@@ -197,7 +197,7 @@ app.add_middleware(
 rate_limiter = SlidingWindowRateLimiter(max_requests=240, window_seconds=60)
 UPLOAD_ROOT = Path(__file__).resolve().parent / "uploads"
 UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
-FRONTEND_INDEX = Path(__file__).resolve().parent / "index.html"
+FRONTEND_INDEX = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
@@ -2122,7 +2122,7 @@ async def websocket_events(ws: WebSocket, token: str = ""):
 
 @app.get("/manifest.json", include_in_schema=False)
 def serve_pwa_manifest():
-    p = Path(__file__).resolve().parent / "manifest.json"
+    p = Path(__file__).resolve().parent.parent / "frontend" / "manifest.json"
     if p.exists():
         return JSONResponse(content=json.loads(p.read_text(encoding="utf-8")))
     return JSONResponse(content={"name": "NEXORA OS", "short_name": "NEXORA", "start_url": "/", "display": "standalone"})
@@ -2130,14 +2130,14 @@ def serve_pwa_manifest():
 
 @app.get("/sw.js", include_in_schema=False)
 def serve_service_worker():
-    p = Path(__file__).resolve().parent / "sw.js"
+    p = Path(__file__).resolve().parent.parent / "frontend" / "sw.js"
     code = p.read_text(encoding="utf-8") if p.exists() else "self.addEventListener('install',()=>self.skipWaiting());"
     return Response(content=code, media_type="application/javascript")
 
 
 @app.get("/favicon.svg", include_in_schema=False)
 def serve_favicon():
-    p = Path(__file__).resolve().parent / "favicon.svg"
+    p = Path(__file__).resolve().parent.parent / "frontend" / "favicon.svg"
     svg = p.read_text(encoding="utf-8") if p.exists() else "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='#7c5cff'/></svg>"
     return Response(content=svg, media_type="image/svg+xml")
 
@@ -2233,7 +2233,7 @@ class PublicContactReq(BaseModel):
 
 
 def _serve_frontend_html() -> Response:
-    p = FRONTEND_INDEX
+    p = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
     if p.exists():
         return Response(content=p.read_text(encoding="utf-8"), media_type="text/html")
     return Response(content="<h1>NEXORA OS v6.0</h1>", media_type="text/html")
@@ -3043,11 +3043,6 @@ def oauth_callback(
     error: str = "",
     format: str = "",
 ):
-    def oauth_failure(status_code: int, error_code: str, detail: str):
-        if format == "json":
-            raise HTTPException(status_code=status_code, detail=detail)
-        return RedirectResponse(url=f"/login?oauth_error={error_code}", status_code=302)
-
     if provider not in ("google", "facebook"):
         raise HTTPException(status_code=404, detail="Unsupported OAuth provider.")
     if error:
@@ -3055,7 +3050,7 @@ def oauth_callback(
             raise HTTPException(status_code=400, detail=f"Sign-in cancelled or denied by {provider}.")
         return RedirectResponse(url=f"/login?oauth_error={provider}_denied", status_code=302)
     if not code or not state:
-        return oauth_failure(400, "missing_parameters", "Missing OAuth code or state parameter.")
+        raise HTTPException(status_code=400, detail="Missing OAuth code or state parameter.")
 
     conn = database.get_conn()
     try:
@@ -3064,12 +3059,12 @@ def oauth_callback(
             (state, provider),
         ).fetchone()
         if not st_row:
-            return oauth_failure(400, "state_invalid", "Invalid or already-used OAuth state. Start Google sign-in again.")
+            raise HTTPException(status_code=400, detail="Invalid or already-used OAuth state.")
         # Consume state immediately (single-use)
         conn.execute("DELETE FROM oauth_states WHERE state_token = ?", (state,))
         conn.commit()
         if auth_providers.is_expired(st_row["expires_at"]):
-            return oauth_failure(400, "state_expired", "OAuth sign-in session expired. Please try again.")
+            raise HTTPException(status_code=400, detail="OAuth sign-in session expired. Please try again.")
 
         redirect_uri = st_row["redirect_uri"] or (
             auth_providers.get_google_redirect_uri() if provider == "google" else auth_providers.get_facebook_redirect_uri()
@@ -3081,7 +3076,7 @@ def oauth_callback(
                 tok_resp = auth_providers.exchange_google_code(code, st_row["code_verifier"] or "", redirect_uri)
                 claims = auth_providers.verify_google_id_token(tok_resp["id_token"], st_row["nonce"] or "")
             except ValueError as exc:
-                return oauth_failure(400, "provider_exchange", str(exc))
+                raise HTTPException(status_code=400, detail=str(exc))
             method_type = "google_oauth"
             subject_hash = auth_providers.hash_identifier(claims["sub"], "google_sub")
             email = claims["email"]
@@ -3092,7 +3087,7 @@ def oauth_callback(
             try:
                 fb = auth_providers.exchange_and_verify_facebook_code(code, redirect_uri)
             except ValueError as exc:
-                return oauth_failure(400, "provider_exchange", str(exc))
+                raise HTTPException(status_code=400, detail=str(exc))
             method_type = "facebook_oauth"
             subject_hash = auth_providers.hash_identifier(fb["fb_user_id"], "facebook_sub")
             email = fb["email"]
